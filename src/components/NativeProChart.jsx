@@ -2374,9 +2374,36 @@ export default function NativeProChart({
 
   // Chart Theme: 'dark' (Default Bloomberg Dark) | 'light' (Crisp TradingView Light)
   const [chartTheme, setChartTheme] = useState(() => {
-    try { return localStorage.getItem('terminal_chart_theme') || 'dark'; } catch (e) { return 'dark'; }
+    try { 
+      const appTheme = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme')) || localStorage.getItem('bloomberg_theme');
+      if (appTheme) return appTheme;
+      return localStorage.getItem('terminal_chart_theme') || 'dark'; 
+    } catch (e) { return 'dark'; }
   });
   const isLight = chartTheme === 'light';
+
+  // Real-time synchronization with App-wide theme toggle (Header ☀️/🌙)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncTheme = () => {
+      const cur = document.documentElement.getAttribute('data-theme') || localStorage.getItem('bloomberg_theme') || 'dark';
+      setChartTheme(cur);
+    };
+    syncTheme();
+    const observer = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.attributeName === 'data-theme') {
+          syncTheme();
+        }
+      }
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('storage', syncTheme);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('storage', syncTheme);
+    };
+  }, []);
 
   // Modal for Indicator Settings
   const [showSettingsModal, setShowSettingsModal] = useState(false);

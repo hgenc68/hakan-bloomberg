@@ -297,7 +297,7 @@ export default function OverviewTab() {
             <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Sortino</span>
           </div>
           <div className="kpi-sub">
-            <span>Sharpe Oranı: <strong style={{ color: '#fff' }}>1.42</strong> (İyi)</span>
+            <span>Sharpe Oranı: <strong style={{ color: 'var(--text-bright)' }}>1.42</strong> (İyi)</span>
             <span>VaR (%95): <strong className="text-down">-2.84%</strong></span>
           </div>
         </div>
@@ -312,7 +312,7 @@ export default function OverviewTab() {
             {sym}{fmt(goldVal + ppfVal + freeCashVal)}
           </div>
           <div className="kpi-sub">
-            <span>Zırh: <strong style={{ color: '#fff' }}>{sym}{fmt(goldVal + ppfVal)}</strong></span>
+            <span>Zırh: <strong style={{ color: 'var(--text-bright)' }}>{sym}{fmt(goldVal + ppfVal)}</strong></span>
             <span>Nakit: <strong style={{ color: 'var(--emerald)' }}>{sym}{fmt(freeCashVal)}</strong></span>
           </div>
           <div className="kpi-breakdown-row">
@@ -366,7 +366,7 @@ export default function OverviewTab() {
             <Sparkles size={16} className="text-gold" />
           </div>
           <div>
-            <div style={{ fontSize: 12.5, fontWeight: 800, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-bright)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>YÖNETİCİ PORTFÖY RÖNTGENİ & GETİRİ ANALİZİ</span>
               <span className="nav-badge gold" style={{ fontSize: 9, padding: '1px 6px' }}>16:9 SNAPSHOT</span>
             </div>
@@ -658,10 +658,10 @@ export default function OverviewTab() {
       </div>
 
       {/* 🎯 En Büyük 5 Varlık & Tekil Varlık Tavanı Radarı (Top-5 Holdings) */}
-      <div className="card" style={{ marginTop: 20, padding: 18, background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.8), rgba(9, 13, 22, 0.95))', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: 10 }}>
+      <div className="card" style={{ marginTop: 20, padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 900, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8, letterSpacing: '0.4px' }}>
+            <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text-bright)', display: 'flex', alignItems: 'center', gap: 8, letterSpacing: '0.4px' }}>
               <Activity size={16} className="text-cyan" />
               <span>💎 EN BÜYÜK 5 VARLIK & PORTFÖY PAYLARI (TOP HOLDINGS)</span>
             </div>
@@ -693,8 +693,8 @@ export default function OverviewTab() {
               <div 
                 key={item.id || item.ticker} 
                 style={{ 
-                  background: 'rgba(0,0,0,0.4)', 
-                  border: `1px solid ${item.isBreached ? 'rgba(239, 68, 68, 0.4)' : (item.isWarning ? 'rgba(245, 158, 11, 0.3)' : 'rgba(255, 255, 255, 0.06)')}`, 
+                  background: 'var(--bg-card-hover, rgba(0,0,0,0.4))', 
+                  border: `1px solid ${item.isBreached ? 'rgba(239, 68, 68, 0.4)' : (item.isWarning ? 'rgba(245, 158, 11, 0.3)' : 'var(--border)')}`, 
                   borderRadius: 8, 
                   padding: 12,
                   display: 'flex',
@@ -706,7 +706,7 @@ export default function OverviewTab() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 800 }}>#{idx + 1}</span>
-                      <strong className="mono" style={{ fontSize: 13, color: '#fff' }}>{item.ticker}</strong>
+                      <strong className="mono" style={{ fontSize: 13, color: 'var(--text-bright)' }}>{item.ticker}</strong>
                     </div>
                     <span className="badge-type hisse" style={{ fontSize: 8.5, padding: '1px 5px' }}>
                       {item.category}

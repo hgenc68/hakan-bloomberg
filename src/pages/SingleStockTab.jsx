@@ -2871,7 +2871,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h3 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: '#fff', fontFamily: 'var(--font-mono)' }}>
+              <h3 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: 'var(--text-bright)', fontFamily: 'var(--font-mono)' }}>
                 {currentTicker}
               </h3>
               <span className="nav-badge emerald" style={{ fontSize: 11, padding: '3px 10px' }}>
@@ -2893,7 +2893,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 5, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span>
-                Piyasa Fiyatı: <strong style={{ color: '#fff', fontSize: 14 }}>{currencySym}{Number(curPrice).toFixed(2)}</strong>
+                Piyasa Fiyatı: <strong style={{ color: 'var(--text-bright)', fontSize: 14 }}>{currencySym}{Number(curPrice).toFixed(2)}</strong>
               </span>
               {cData.day_change_pct != null && (
                 <span style={{ 
@@ -3218,16 +3218,16 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
                   {effectivePillars.fundScore.toFixed(1)}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                  <div>ROE: <strong style={{ color: '#fff' }}>%{fund.roe_pct != null ? Number(fund.roe_pct).toFixed(1) : '24.5'}</strong></div>
+                  <div>ROE: <strong style={{ color: 'var(--text-bright)' }}>%{fund.roe_pct != null ? Number(fund.roe_pct).toFixed(1) : '24.5'}</strong></div>
                   <div style={{ fontSize: 9, color: 'var(--cyan)' }}>{Number(fund.roe_pct || 25) > 20 ? '🌟 Süper Özkaynak Kârı' : '✅ Makul Kârlılık'}</div>
-                  <div>Brüt Marj: <strong style={{ color: '#fff' }}>%{fund.gross_margin_pct != null ? Number(fund.gross_margin_pct).toFixed(1) : '48.2'}</strong></div>
+                  <div>Brüt Marj: <strong style={{ color: 'var(--text-bright)' }}>%{fund.gross_margin_pct != null ? Number(fund.gross_margin_pct).toFixed(1) : '48.2'}</strong></div>
                   <div style={{ fontSize: 9, color: '#94a3b8' }}>100₺ Satışın {Number(fund.gross_margin_pct || 48).toFixed(0)}₺'si Kâr</div>
                   <div>Büyüme: <strong style={{ color: 'var(--emerald)' }}>+%{fund.revenue_growth_pct != null ? Number(fund.revenue_growth_pct).toFixed(1) : '15.0'}</strong></div>
                 </div>
               </div>
 
               {/* Pillar 2: Değerleme */}
-              <div style={{ background: '#090d16', padding: 12, borderRadius: 6, border: '1px solid rgba(16,185,129,0.25)' }}>
+              <div style={{ background: 'var(--bg-card-hover)', padding: 12, borderRadius: 6, border: '1px solid rgba(16,185,129,0.25)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>💎 DEĞERLEME</span>
                   <span className="nav-badge emerald" style={{ fontSize: 9, padding: '1px 5px' }}>{effectivePillars.valGrade || valPillar.grade || 'B+'}</span>
@@ -3236,18 +3236,18 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
                   {effectivePillars.valScore.toFixed(1)}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                  <div>F/K (P/E): <strong style={{ color: '#fff' }}>{valPillar.pe != null ? Number(valPillar.pe).toFixed(1) : '22.4'}</strong></div>
+                  <div>F/K (P/E): <strong style={{ color: 'var(--text-bright)' }}>{valPillar.pe != null ? Number(valPillar.pe).toFixed(1) : '22.4'}</strong></div>
                   <div style={{ fontSize: 9, color: Number(valPillar.pe || 22) < 20 ? 'var(--emerald)' : Number(valPillar.pe || 22) < 35 ? 'var(--amber)' : 'var(--red)' }}>
                     {Number(valPillar.pe || 22) < 20 ? '🟢 Çok Cazip / Ucuz' : Number(valPillar.pe || 22) < 35 ? '🟡 Makul Seviye' : '🔴 Primli / Yüksek'}
                   </div>
-                  <div>İleri F/K: <strong style={{ color: '#fff' }}>{valPillar.forward_pe != null ? Number(valPillar.forward_pe).toFixed(1) : '18.5'}</strong></div>
-                  <div>PEG Oranı: <strong style={{ color: '#fff' }}>{valPillar.peg != null ? Number(valPillar.peg).toFixed(2) : '1.10'}</strong></div>
+                  <div>İleri F/K: <strong style={{ color: 'var(--text-bright)' }}>{valPillar.forward_pe != null ? Number(valPillar.forward_pe).toFixed(1) : '18.5'}</strong></div>
+                  <div>PEG Oranı: <strong style={{ color: 'var(--text-bright)' }}>{valPillar.peg != null ? Number(valPillar.peg).toFixed(2) : '1.10'}</strong></div>
                   <div style={{ fontSize: 9, color: 'var(--emerald)' }}>{Number(valPillar.peg || 1.1) <= 1.2 ? '🟢 Büyümesine Göre Ucuz' : '🟡 Büyümeyle Dengeli'}</div>
                 </div>
               </div>
 
               {/* Pillar 3: Momentum */}
-              <div style={{ background: '#090d16', padding: 12, borderRadius: 6, border: '1px solid rgba(168,85,247,0.25)' }}>
+              <div style={{ background: 'var(--bg-card-hover)', padding: 12, borderRadius: 6, border: '1px solid rgba(168,85,247,0.25)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>🚀 MOMENTUM</span>
                   <span className="nav-badge purple" style={{ fontSize: 9, padding: '1px 5px' }}>{effectivePillars.momGrade || mom.grade || 'A'}</span>
@@ -3256,7 +3256,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
                   {effectivePillars.momScore.toFixed(1)}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                  <div>RSI(14): <strong style={{ color: '#fff' }}>{mom.rsi_14 != null ? Number(mom.rsi_14).toFixed(1) : '58.2'}</strong></div>
+                  <div>RSI(14): <strong style={{ color: 'var(--text-bright)' }}>{mom.rsi_14 != null ? Number(mom.rsi_14).toFixed(1) : '58.2'}</strong></div>
                   <div style={{ fontSize: 9, color: Number(mom.rsi_14 || 58) < 35 ? 'var(--emerald)' : Number(mom.rsi_14 || 58) < 68 ? '#94a3b8' : 'var(--red)' }}>
                     {Number(mom.rsi_14 || 58) < 35 ? '🟢 Dip / Aşırı Satım' : Number(mom.rsi_14 || 58) < 68 ? '⚪ Dengeli Güç' : '🔴 Aşırı Alım (Isınmış)'}
                   </div>
@@ -3267,7 +3267,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
               </div>
 
               {/* Pillar 4: Teknik Yapı */}
-              <div style={{ background: '#090d16', padding: 12, borderRadius: 6, border: '1px solid rgba(6,182,212,0.25)' }}>
+              <div style={{ background: 'var(--bg-card-hover)', padding: 12, borderRadius: 6, border: '1px solid rgba(6,182,212,0.25)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>📈 TEKNİK YAPI</span>
                   <span className="nav-badge cyan" style={{ fontSize: 9, padding: '1px 5px' }}>{effectivePillars.techGrade || tech.grade || 'A'}</span>
@@ -3276,16 +3276,16 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
                   {effectivePillars.techScore.toFixed(1)}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                  <div>Trend: <strong style={{ color: '#fff' }}>{tech.trend_status || 'Boğa Trendi'}</strong></div>
+                  <div>Trend: <strong style={{ color: 'var(--text-bright)' }}>{tech.trend_status || 'Boğa Trendi'}</strong></div>
                   <div style={{ fontSize: 9, color: 'var(--emerald)' }}>Ana Yön: Yükseliş</div>
                   <div>MACD: <strong style={{ color: 'var(--emerald)' }}>{tech.macd_status || 'Pozitif Kesişim'}</strong></div>
-                  <div>Bollinger: <strong style={{ color: '#fff' }}>{tech.bollinger_pos || 'Orta-Üst Bant'}</strong></div>
+                  <div>Bollinger: <strong style={{ color: 'var(--text-bright)' }}>{tech.bollinger_pos || 'Orta-Üst Bant'}</strong></div>
                   <div style={{ fontSize: 9, color: '#94a3b8' }}>Kanal İçi Sağlıklı Seyir</div>
                 </div>
               </div>
 
               {/* Pillar 5: Risk Profil */}
-              <div style={{ background: '#090d16', padding: 12, borderRadius: 6, border: '1px solid rgba(234,179,8,0.25)' }}>
+              <div style={{ background: 'var(--bg-card-hover)', padding: 12, borderRadius: 6, border: '1px solid rgba(234,179,8,0.25)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>🛡️ RİSK PROFİLİ</span>
                   <span className="nav-badge gold" style={{ fontSize: 9, padding: '1px 5px' }}>{effectivePillars.riskGrade || risk.grade || 'B+'}</span>
@@ -3294,7 +3294,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
                   {effectivePillars.riskScore.toFixed(1)}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                  <div>Beta: <strong style={{ color: '#fff' }}>{risk.beta != null ? Number(risk.beta).toFixed(2) : '1.08'}</strong></div>
+                  <div>Beta: <strong style={{ color: 'var(--text-bright)' }}>{risk.beta != null ? Number(risk.beta).toFixed(2) : '1.08'}</strong></div>
                   <div style={{ fontSize: 9, color: '#94a3b8' }}>
                     {Number(risk.beta || 1) < 0.9 ? '🛡️ Düşük Risk / Defansif' : Number(risk.beta || 1) < 1.3 ? '⚖️ Endeksle Uyumlu' : '⚡ Çok Oynak'}
                   </div>
@@ -3352,39 +3352,39 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
 
           {/* 6 Core Beneish Sub-indices Mini Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, fontSize: 10 }}>
-            <div style={{ background: '#0b0f19', padding: '6px 8px', borderRadius: 4 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: '6px 8px', borderRadius: 4 }}>
               <div style={{ color: 'var(--text-muted)' }}>DSRI (Alacak/Satış)</div>
-              <div className="mono" style={{ fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              <div className="mono" style={{ fontWeight: 800, color: 'var(--text-bright)', marginTop: 2 }}>
                 {beneish.indices?.dsri?.val != null ? Number(beneish.indices.dsri.val).toFixed(2) : '1.02'}
               </div>
             </div>
-            <div style={{ background: '#0b0f19', padding: '6px 8px', borderRadius: 4 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: '6px 8px', borderRadius: 4 }}>
               <div style={{ color: 'var(--text-muted)' }}>GMI (Brüt Marj)</div>
-              <div className="mono" style={{ fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              <div className="mono" style={{ fontWeight: 800, color: 'var(--text-bright)', marginTop: 2 }}>
                 {beneish.indices?.gmi?.val != null ? Number(beneish.indices.gmi.val).toFixed(2) : '1.04'}
               </div>
             </div>
-            <div style={{ background: '#0b0f19', padding: '6px 8px', borderRadius: 4 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: '6px 8px', borderRadius: 4 }}>
               <div style={{ color: 'var(--text-muted)' }}>AQI (Varlık Kalitesi)</div>
-              <div className="mono" style={{ fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              <div className="mono" style={{ fontWeight: 800, color: 'var(--text-bright)', marginTop: 2 }}>
                 {beneish.indices?.aqi?.val != null ? Number(beneish.indices.aqi.val).toFixed(2) : '1.08'}
               </div>
             </div>
-            <div style={{ background: '#0b0f19', padding: '6px 8px', borderRadius: 4 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: '6px 8px', borderRadius: 4 }}>
               <div style={{ color: 'var(--text-muted)' }}>SGI (Satış Büyümesi)</div>
-              <div className="mono" style={{ fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              <div className="mono" style={{ fontWeight: 800, color: 'var(--text-bright)', marginTop: 2 }}>
                 {beneish.indices?.sgi?.val != null ? Number(beneish.indices.sgi.val).toFixed(2) : '1.25'}
               </div>
             </div>
-            <div style={{ background: '#0b0f19', padding: '6px 8px', borderRadius: 4 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: '6px 8px', borderRadius: 4 }}>
               <div style={{ color: 'var(--text-muted)' }}>TATA (Tahakkuk Oranı)</div>
-              <div className="mono" style={{ fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              <div className="mono" style={{ fontWeight: 800, color: 'var(--text-bright)', marginTop: 2 }}>
                 {beneish.indices?.tata?.val != null ? Number(beneish.indices.tata.val).toFixed(3) : '0.042'}
               </div>
             </div>
-            <div style={{ background: '#0b0f19', padding: '6px 8px', borderRadius: 4 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: '6px 8px', borderRadius: 4 }}>
               <div style={{ color: 'var(--text-muted)' }}>LVGI (Kaldıraç Oranı)</div>
-              <div className="mono" style={{ fontWeight: 800, color: '#fff', marginTop: 2 }}>
+              <div className="mono" style={{ fontWeight: 800, color: 'var(--text-bright)', marginTop: 2 }}>
                 {beneish.indices?.lvgi?.val != null ? Number(beneish.indices.lvgi.val).toFixed(2) : '0.85'}
               </div>
             </div>
@@ -3392,12 +3392,12 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
         </div>
 
         {/* Card 2: Sector Relative Valuation Benchmark */}
-        <div className="card" style={{ padding: 16, background: '#070a12', border: '1px solid rgba(6,182,212,0.3)' }}>
+        <div className="card" style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <BarChart3 size={18} className="text-cyan" />
               <div>
-                <span style={{ fontWeight: 800, fontSize: 12.5, color: '#e2e8f0', display: 'block' }}>
+                <span style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--text-bright)', display: 'block' }}>
                   SEKTÖR GÖRECELİ DEĞERLEME & PEER BENCHMARK
                 </span>
                 <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
@@ -3412,10 +3412,10 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 12 }}>
             {/* P/E Benchmark */}
-            <div style={{ background: '#090d16', padding: 12, borderRadius: 6 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>F/K (P/E) ORANI</div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 4 }}>
-                <span style={{ fontSize: 18, fontWeight: 900, color: '#fff', fontFamily: 'var(--font-mono)' }}>
+                <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-bright)', fontFamily: 'var(--font-mono)' }}>
                   {secVal.stock_pe != null ? Number(secVal.stock_pe).toFixed(1) : (valPillar.pe != null ? Number(valPillar.pe).toFixed(1) : '24.5')}
                 </span>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -3428,10 +3428,10 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
 
             {/* P/B Benchmark */}
-            <div style={{ background: '#090d16', padding: 12, borderRadius: 6 }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase' }}>PD/DD (P/B) ORANI</div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 4 }}>
-                <span style={{ fontSize: 18, fontWeight: 900, color: '#fff', fontFamily: 'var(--font-mono)' }}>
+                <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-bright)', fontFamily: 'var(--font-mono)' }}>
                   {secVal.stock_pb != null ? Number(secVal.stock_pb).toFixed(1) : (valPillar.pb != null ? Number(valPillar.pb).toFixed(1) : '4.2')}
                 </span>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -3444,9 +3444,9 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
           </div>
 
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', background: '#0b0f19', padding: '8px 12px', borderRadius: 4 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', background: 'var(--bg-card-hover)', padding: '8px 12px', borderRadius: 4, border: '1px solid var(--border)' }}>
             <span>Stil & Karakteristik: </span>
-            <strong style={{ color: '#fff' }}>{analysis.style_icon || '🚀'} {analysis.style_label || 'Büyüme & Tekel'}</strong>
+            <strong style={{ color: 'var(--text-bright)' }}>{analysis.style_icon || '🚀'} {analysis.style_label || 'Büyüme & Tekel'}</strong>
             <span style={{ marginLeft: 6 }}>({analysis.style_desc || 'GARP / Büyüme Hızına Göre Cazip Değerleme'})</span>
           </div>
         </div>
@@ -3459,12 +3459,12 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, marginBottom: 20 }}>
         
         {/* Left Column: Seeking Alpha Factor Grades & Quant Scorecard */}
-        <div className="card" style={{ padding: 18, background: '#070a13', border: '1px solid var(--border)' }}>
+        <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Award size={18} className="text-gold" />
               <div>
-                <span style={{ fontWeight: 800, fontSize: 13, color: '#f8fafc', display: 'block' }}>
+                <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-bright)', display: 'block' }}>
                   FAKTÖR NOTLARI & QUANT KARNESİ
                 </span>
                 <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
@@ -3530,7 +3530,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
                           {gr}
                         </span>
                       </td>
-                      <td style={{ textAlign: 'right', padding: '8px 4px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#fff' }}>
+                      <td style={{ textAlign: 'right', padding: '8px 4px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-bright)' }}>
                         {f.metric}
                       </td>
                       <td style={{ textAlign: 'right', padding: '8px 4px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
@@ -3548,19 +3548,19 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </table>
           </div>
 
-          <div style={{ marginTop: 10, background: '#0b0f19', padding: '8px 12px', borderRadius: 4, fontSize: 10.5, color: '#94a3b8', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Sektör Sıralaması: <strong style={{ color: '#fff' }}>1. / 48 Akran</strong></span>
+          <div style={{ marginTop: 10, background: 'var(--bg-card-hover)', padding: '8px 12px', borderRadius: 4, fontSize: 10.5, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid var(--border)' }}>
+            <span>Sektör Sıralaması: <strong style={{ color: 'var(--text-bright)' }}>1. / 48 Akran</strong></span>
             <span>Wall Street Konsensüsü: <strong style={{ color: 'var(--emerald)' }}>Güçlü Al (42 Analist)</strong></span>
           </div>
         </div>
 
         {/* Right Column: Qualtrim Capital Efficiency & Rule of 40 */}
-        <div className="card" style={{ padding: 18, background: '#070a12', border: '1px solid var(--border)' }}>
+        <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Zap size={18} className="text-cyan" />
               <div>
-                <span style={{ fontWeight: 800, fontSize: 13, color: '#f8fafc', display: 'block' }}>
+                <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-bright)', display: 'block' }}>
                   SERMAYE VERİMLİLİĞİ & RULE OF 40
                 </span>
                 <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
@@ -3574,7 +3574,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
           {/* 4 KPI Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 10 }}>
             {/* KPI 1: ROIC vs WACC */}
-            <div style={{ background: '#090d16', padding: 10, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: 10, borderRadius: 6, border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 700 }}>ROIC vs WACC (HENDEK)</div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '3px 0' }}>
                 <span style={{ fontSize: 16, fontWeight: 900, color: qualtrimMetrics.evaSpread >= 0 ? 'var(--emerald)' : 'var(--red)', fontFamily: 'var(--font-mono)' }}>
@@ -3588,7 +3588,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
 
             {/* KPI 2: Rule of 40 */}
-            <div style={{ background: '#090d16', padding: 10, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: 10, borderRadius: 6, border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 700 }}>RULE OF 40 SKORU</div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '3px 0' }}>
                 <span style={{ fontSize: 16, fontWeight: 900, color: qualtrimMetrics.ruleOf40 >= 40 ? 'var(--emerald)' : 'var(--amber)', fontFamily: 'var(--font-mono)' }}>
@@ -3602,7 +3602,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
 
             {/* KPI 3: Hisse Seyrelme & Geri Alım */}
-            <div style={{ background: '#090d16', padding: 10, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: 10, borderRadius: 6, border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 700 }}>HİSSE GERİ ALIM & SEYRELME</div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '3px 0' }}>
                 <span style={{ fontSize: 16, fontWeight: 900, color: qualtrimMetrics.buybackRate <= 0 ? 'var(--cyan)' : 'var(--red)', fontFamily: 'var(--font-mono)' }}>
@@ -3616,7 +3616,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
 
             {/* KPI 4: FCF Nakit Dönüşüm Oranı */}
-            <div style={{ background: '#090d16', padding: 10, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ background: 'var(--bg-card-hover)', padding: 10, borderRadius: 6, border: '1px solid var(--border)' }}>
               <div style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 700 }}>NAKİT DÖNÜŞÜM ORANI (FCF)</div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, margin: '3px 0' }}>
                 <span style={{ fontSize: 16, fontWeight: 900, color: qualtrimMetrics.fcfConversion >= 90 ? 'var(--emerald)' : 'var(--amber)', fontFamily: 'var(--font-mono)' }}>

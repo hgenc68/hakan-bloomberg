@@ -1707,7 +1707,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                 💼 HİSSE & ETF PİYASA DEĞERİ
               </div>
-              <div className="mono font-bold" style={{ fontSize: 18, color: '#fff', marginTop: 4 }}>
+              <div className="mono font-bold" style={{ fontSize: 18, color: 'var(--text-bright)', marginTop: 4 }}>
                 {sym}{fmt(isTRY ? segmentStats.equity.valTRY : segmentStats.equity.valUSD, 0)}
               </div>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -1886,7 +1886,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 2 }}>
-                      <span className="mono" style={{ fontSize: 13, fontWeight: 800, color: '#f8fafc' }}>
+                      <span className="mono" style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-bright)' }}>
                         {sym}{fmt(val, 0)}
                       </span>
                       {id !== 'all' ? (
@@ -2138,11 +2138,11 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
               return (
                 <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div style={{ width: 85, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <strong className="mono" style={{ fontSize: 11, color: '#fff' }}>{item.ticker}</strong>
+                    <strong className="mono" style={{ fontSize: 11, color: 'var(--text-bright)' }}>{item.ticker}</strong>
                     <span style={{ fontSize: 8.5, color: 'var(--text-muted)' }}>({item.type})</span>
                   </div>
 
-                  <div style={{ flex: 1, position: 'relative', height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden' }}>
+                  <div style={{ flex: 1, position: 'relative', height: 8, background: 'var(--border, rgba(0,0,0,0.06))', borderRadius: 4, overflow: 'hidden' }}>
                     <div 
                       style={{ 
                         width: `${Math.min(100, (item.weightPct / 35.0) * 100)}%`, 

@@ -1023,11 +1023,11 @@ export default function MarketPulseTab({ onSelectStock }) {
                 left: '50%',
                 width: 4,
                 height: 105,
-                background: '#fff',
+                background: 'var(--text-bright)',
                 transformOrigin: 'bottom center',
                 transform: `translateX(-50%) rotate(${needleRotation}deg)`,
                 transition: 'transform 1s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                boxShadow: '0 0 8px rgba(255,255,255,0.8)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
                 borderRadius: '2px 2px 0 0',
                 zIndex: 2
               }}
@@ -1041,9 +1041,10 @@ export default function MarketPulseTab({ onSelectStock }) {
                 transform: 'translateX(-50%)',
                 width: 16,
                 height: 16,
-                background: '#fff',
+                background: 'var(--text-bright)',
                 borderRadius: '50%',
-                border: '3px solid #000',
+                border: '3px solid var(--bg-card)',
+                boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
                 zIndex: 3
               }}
             />
@@ -1090,7 +1091,7 @@ export default function MarketPulseTab({ onSelectStock }) {
           <div style={{ marginTop: 16, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <strong style={{ color: '#fff', fontSize: 11.5 }}>Piyasa Maruziyet Ölçeri:</strong>
+                <strong style={{ color: 'var(--text-bright)', fontSize: 11.5 }}>Piyasa Maruziyet Ölçeri:</strong>
                 <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>(Önerilen Hisse Ağırlığı)</span>
               </div>
               <div style={{
