@@ -1544,7 +1544,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
       
       {/* 🌟 2-Tier Sub-Header: HİSSE - ETF vs TÜM PORTFÖY */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16, borderBottom: '1px solid var(--border)', paddingBottom: 14 }}>
-        <div style={{ display: 'flex', gap: 8, background: 'rgba(0,0,0,0.4)', padding: 4, borderRadius: 8, border: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', gap: 8, background: 'var(--bg-card-hover, rgba(0,0,0,0.4))', padding: 4, borderRadius: 8, border: '1px solid var(--border)' }}>
           <button
             type="button"
             className={`chip-btn ${activeMainTab === 'equity' ? 'active' : ''}`}
@@ -1558,7 +1558,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
               gap: 8,
               background: activeMainTab === 'equity' ? 'linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(56, 189, 248, 0.1))' : 'transparent',
               borderColor: activeMainTab === 'equity' ? 'var(--cyan)' : 'transparent',
-              color: activeMainTab === 'equity' ? '#ffffff' : 'var(--text-muted)'
+              color: activeMainTab === 'equity' ? 'var(--cyan)' : 'var(--text-muted)'
             }}
           >
             <TrendingUp size={16} className={activeMainTab === 'equity' ? 'text-cyan' : ''} />
@@ -1581,7 +1581,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
               gap: 8,
               background: activeMainTab === 'all' ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(251, 191, 36, 0.1))' : 'transparent',
               borderColor: activeMainTab === 'all' ? 'var(--gold)' : 'transparent',
-              color: activeMainTab === 'all' ? '#ffffff' : 'var(--text-muted)'
+              color: activeMainTab === 'all' ? 'var(--gold)' : 'var(--text-muted)'
             }}
           >
             <Layers size={16} className={activeMainTab === 'all' ? 'text-gold' : ''} />
@@ -1630,7 +1630,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
 
       {/* 🧭 VIEW SWITCHER: [ 📋 Detaylı Pozisyon Tablosu ]  [ 📊 Yönetici Portföy Röntgeni & Getiri Analizi ] */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-        <div style={{ display: 'flex', gap: 6, background: 'rgba(0,0,0,0.5)', padding: '3px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)' }}>
+        <div style={{ display: 'flex', gap: 6, background: 'var(--bg-card-hover, rgba(0,0,0,0.5))', padding: '3px', borderRadius: '8px', border: '1px solid var(--border)' }}>
           <button
             type="button"
             className={`chip-btn ${holdingsDisplayMode === 'table' ? 'active' : ''}`}
@@ -1807,7 +1807,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
         <div style={{ animation: 'fadeIn 0.2s ease' }}>
           
           {/* 📊 Portföy Varlık Segmentleri & Dinamik Tahsis Paneli */}
-          <div className="card segment-selector-card" style={{ background: '#080d1a', border: '1px solid rgba(0, 229, 255, 0.22)', borderRadius: 8, padding: '14px 16px', marginBottom: 14 }}>
+          <div className="card segment-selector-card" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8, padding: '14px 16px', marginBottom: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-bright)', letterSpacing: '0.4px', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1824,7 +1824,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
             </div>
 
             {/* Görsel Katmanlı Tahsis Çubuğu (Allocation Bar) */}
-            <div style={{ width: '100%', height: 10, background: '#040711', borderRadius: 5, overflow: 'hidden', display: 'flex', marginBottom: 12, border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+            <div style={{ width: '100%', height: 10, background: 'var(--bg-card-hover, #040711)', borderRadius: 5, overflow: 'hidden', display: 'flex', marginBottom: 12, border: '1px solid var(--border)' }}>
               <div
                 title={`Çekirdek Hisse & ETF: %${segmentStats.equity.weightPct.toFixed(1)}`}
                 onClick={() => setSelectedSegment(selectedSegment === 'equity' ? 'all' : 'equity')}
@@ -1915,7 +1915,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
               className="card" 
               style={{ 
                 padding: 16, 
-                background: '#090d16', 
+                background: 'var(--bg-card)', 
                 border: '1px solid var(--border)', 
                 borderRadius: 8, 
                 display: 'flex', 
@@ -1925,7 +1925,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
             >
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <div style={{ fontWeight: 800, fontSize: 12.5, color: '#e2e8f0', display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <div style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--text-bright)', display: 'flex', alignItems: 'center', gap: 7 }}>
                     <ShieldCheck size={16} className="text-amber" />
                     <span>SERMAYE DAĞILIMI & ZIRH DENGESİ</span>
                   </div>
@@ -1944,7 +1944,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
                   <span style={{ color: '#38bdf8' }}>📈 Çekirdek Büyüme (%{totalSnowflake.eqPct})</span>
                   <span style={{ color: '#fbbf24' }}>🛡️ Kur Kalkanı & Nakit (%{totalSnowflake.totalDefensivePct})</span>
                 </div>
-                <div style={{ width: '100%', height: 12, background: '#040711', borderRadius: 6, overflow: 'hidden', display: 'flex', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                <div style={{ width: '100%', height: 12, background: 'var(--bg-card-hover, #040711)', borderRadius: 6, overflow: 'hidden', display: 'flex', border: '1px solid var(--border)' }}>
                   <div 
                     title={`Hisse & ETF: %${totalSnowflake.eqPct}`} 
                     style={{ width: `${Math.max(2, totalSnowflake.eqPct)}%`, background: 'linear-gradient(90deg, #0284c7, #38bdf8)', transition: 'all 0.3s ease' }} 
@@ -1967,7 +1967,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
               </div>
 
               {/* 3-Sütunlu Sermaye Özet Paneli */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, background: 'rgba(0,0,0,0.5)', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, background: 'var(--bg-card-hover, rgba(0,0,0,0.5))', padding: '10px 12px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 10 }}>
                 <div>
                   <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: 9 }}>Büyüme Motoru</span>
                   <strong className="mono" style={{ fontSize: 12.5, color: '#38bdf8' }}>
@@ -2010,16 +2010,16 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
         style={{ 
           marginBottom: 16, 
           padding: 16, 
-          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(9, 13, 22, 0.95))', 
-          border: '1px solid rgba(255, 255, 255, 0.1)', 
+          background: 'var(--bg-card)', 
+          border: '1px solid var(--border)', 
           borderRadius: 10,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+          boxShadow: 'var(--card-shadow)'
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Activity size={16} className="text-cyan" />
-            <span style={{ fontSize: 13, fontWeight: 900, letterSpacing: '0.4px', color: '#f8fafc' }}>
+            <span style={{ fontSize: 13, fontWeight: 900, letterSpacing: '0.4px', color: 'var(--text-bright)' }}>
               🎯 TEKİL ENSTRÜMAN TAVANI & KONSANTRASYON RÖNTGENİ
             </span>
           </div>
@@ -2041,7 +2041,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
         {/* 4 Konsantrasyon KPI Kartı */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginBottom: 12 }}>
           {/* KPI 1: En Büyük Varlık ve Tavan */}
-          <div style={{ background: 'rgba(0,0,0,0.35)', padding: 12, borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, rgba(0,0,0,0.35))', padding: 12, borderRadius: 8, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
               EN YÜKSEK TEKİL VARLIK
             </div>
@@ -2049,7 +2049,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
               <span className="mono font-bold" style={{ fontSize: 18, color: concentrationAnalysis.top1?.isBreached ? '#ef4444' : (concentrationAnalysis.top1?.isWarning ? '#f59e0b' : '#38bdf8') }}>
                 {concentrationAnalysis.top1?.ticker || '--'}
               </span>
-              <span className="mono" style={{ fontSize: 14, fontWeight: 800, color: concentrationAnalysis.top1?.isBreached ? '#ef4444' : '#f8fafc' }}>
+              <span className="mono" style={{ fontSize: 14, fontWeight: 800, color: concentrationAnalysis.top1?.isBreached ? '#ef4444' : 'var(--text-bright)' }}>
                 (%{concentrationAnalysis.top1?.weightPct.toFixed(1) || '0.0'})
               </span>
             </div>
@@ -2065,7 +2065,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
           </div>
 
           {/* KPI 2: Top 3 Varlık Konsantrasyonu */}
-          <div style={{ background: 'rgba(0,0,0,0.35)', padding: 12, borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, rgba(0,0,0,0.35))', padding: 12, borderRadius: 8, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
               İLK 3 VARLIK PAYI (TOP 3)
             </div>
@@ -2077,13 +2077,13 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
                 (Eşik: &lt;%40)
               </span>
             </div>
-            <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {concentrationAnalysis.top3.map(x => x.ticker).join(', ')}
             </div>
           </div>
 
           {/* KPI 3: HHI Konsantrasyon Endeksi */}
-          <div style={{ background: 'rgba(0,0,0,0.35)', padding: 12, borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, rgba(0,0,0,0.35))', padding: 12, borderRadius: 8, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
               HHI RİSK SKORU
             </div>
@@ -2101,7 +2101,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
           </div>
 
           {/* KPI 4: Dengeleme & Açığa Çıkacak Nakit */}
-          <div style={{ background: 'rgba(0,0,0,0.35)', padding: 12, borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, rgba(0,0,0,0.35))', padding: 12, borderRadius: 8, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
               TAVAN REBALANCE POTANSİYELİ
             </div>
@@ -2110,7 +2110,7 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
                 ₺{fmt(concentrationAnalysis.totalExcessTRY, 0)}
               </span>
             </div>
-            <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 3 }}>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 3 }}>
               {concentrationAnalysis.totalExcessTRY > 0 ? (
                 <span>Tavan aşanları %10'a çekince serbest kalacak nakit</span>
               ) : (
@@ -2121,8 +2121,8 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
         </div>
 
         {/* İlk 5 Varlık ve Tavan Çubuğu */}
-        <div style={{ background: 'rgba(0,0,0,0.25)', padding: '10px 14px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.05)' }}>
-          <div style={{ fontSize: 10.5, fontWeight: 700, color: '#cbd5e1', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ background: 'var(--bg-card-hover, rgba(0,0,0,0.25))', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)' }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-bright)', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>EN BÜYÜK 5 VARLIK & TAVAN ÇİZGİLERİ (İdeal: %7.5 • Sert Tavan: %10.0)</span>
             <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>İlk 5 Toplamı: %{concentrationAnalysis.top5Weight.toFixed(1)}</span>
           </div>

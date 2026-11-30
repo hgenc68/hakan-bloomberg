@@ -4131,7 +4131,7 @@
         },
         {
           "x": 18.5,
-          "y": 228.38,
+          "y": 191.88,
           "date": "30.09.2026"
         }
       ],
@@ -4190,7 +4190,10 @@
         "peak_price": 236.54,
         "start_price": 26.71,
         "end_price": 228.38
-      }
+      },
+      "curPrice": 191.88,
+      "change": -8.25,
+      "changePercent": -4.12
     },
     "dcf": {
       "ticker": "NVDA",
@@ -8872,7 +8875,7 @@
         },
         {
           "x": 18.5,
-          "y": 333.02,
+          "y": 343.14,
           "date": "30.09.2026"
         }
       ],
@@ -8931,7 +8934,10 @@
         "peak_price": 345.34,
         "start_price": 174.31,
         "end_price": 333.02
-      }
+      },
+      "curPrice": 343.14,
+      "change": -6.37,
+      "changePercent": -1.82
     },
     "dcf": {
       "ticker": "AAPL",
@@ -13657,7 +13663,7 @@
         },
         {
           "x": 18.506,
-          "y": 288.25,
+          "y": 298.75,
           "date": "01.10.2026"
         }
       ],
@@ -13716,7 +13722,10 @@
         "peak_price": 355.5,
         "start_price": 32.78,
         "end_price": 288.25
-      }
+      },
+      "curPrice": 298.75,
+      "change": 1.75,
+      "changePercent": 0.59
     },
     "dcf": {
       "ticker": "THYAO.IS",
@@ -18017,7 +18026,7 @@
         },
         {
           "x": 18.506,
-          "y": 20.28,
+          "y": 15.17,
           "date": "01.10.2026"
         }
       ],
@@ -18076,7 +18085,10 @@
         "peak_price": 72.2,
         "start_price": 50,
         "end_price": 20.28
-      }
+      },
+      "curPrice": 15.17,
+      "change": 0.12,
+      "changePercent": 0.8
     },
     "dcf": {
       "ticker": "BYDNR.IS",
@@ -22802,7 +22814,7 @@
         },
         {
           "x": 18.506,
-          "y": 36.68,
+          "y": 30.94,
           "date": "01.10.2026"
         }
       ],
@@ -22861,7 +22873,10 @@
         "peak_price": 45.1,
         "start_price": 16.66,
         "end_price": 36.68
-      }
+      },
+      "curPrice": 30.94,
+      "change": 0.14,
+      "changePercent": 0.45
     },
     "dcf": {
       "ticker": "EREGL.IS",
@@ -27543,7 +27558,7 @@
         },
         {
           "x": 18.5,
-          "y": 512.9,
+          "y": 533.92,
           "date": "30.09.2026"
         }
       ],
@@ -27602,7 +27617,10 @@
         "peak_price": 555.45,
         "start_price": 309.42,
         "end_price": 512.9
-      }
+      },
+      "curPrice": 533.92,
+      "change": -21.88,
+      "changePercent": -3.94
     },
     "dcf": {
       "ticker": "MSFT",
@@ -32328,7 +32346,7 @@
         },
         {
           "x": 18.506,
-          "y": 377,
+          "y": 340,
           "date": "01.10.2026"
         }
       ],
@@ -32387,7 +32405,10 @@
         "peak_price": 424.25,
         "start_price": 32.49,
         "end_price": 377
-      }
+      },
+      "curPrice": 340,
+      "change": 8.25,
+      "changePercent": 2.49
     },
     "dcf": {
       "ticker": "TUPRS.IS",
@@ -37069,7 +37090,7 @@
         },
         {
           "x": 18.5,
-          "y": 456.19,
+          "y": 374.99,
           "date": "30.09.2026"
         }
       ],
@@ -37128,7 +37149,10 @@
         "peak_price": 479,
         "start_price": 102.79,
         "end_price": 456.19
-      }
+      },
+      "curPrice": 374.99,
+      "change": -20.76,
+      "changePercent": -5.25
     },
     "dcf": {
       "ticker": "TSM",
@@ -41810,7 +41834,7 @@
         },
         {
           "x": 18.5,
-          "y": 261.59,
+          "y": 287.31,
           "date": "30.09.2026"
         }
       ],
@@ -41869,7 +41893,10 @@
         "peak_price": 269.39,
         "start_price": 162.68,
         "end_price": 261.59
-      }
+      },
+      "curPrice": 287.31,
+      "change": -7.52,
+      "changePercent": -2.55
     },
     "dcf": {
       "ticker": "ABBV",
@@ -46595,7 +46622,7 @@
         },
         {
           "x": 18.506,
-          "y": 74.85,
+          "y": 73.25,
           "date": "01.10.2026"
         }
       ],
@@ -46654,7 +46681,10 @@
         "peak_price": 135.4,
         "start_price": 30.12,
         "end_price": 74.85
-      }
+      },
+      "curPrice": 73.25,
+      "change": 5.4,
+      "changePercent": 7.96
     },
     "dcf": {
       "ticker": "FROTO.IS",
@@ -51173,9 +51203,12 @@
         },
         {
           "x": 19,
-          "y": 25.02
+          "y": 28.56
         }
-      ]
+      ],
+      "curPrice": 28.56,
+      "change": 0.1,
+      "changePercent": 0.35
     },
     "analysis": {
       "ticker": "AGHOL.IS",
@@ -52679,7 +52712,7 @@
         },
         {
           "x": 19.48,
-          "y": 251.52,
+          "y": 262.93,
           "date": "28.09.2026"
         }
       ],
@@ -52695,7 +52728,10 @@
         "net_inc_total": 44.4,
         "start_price": 166.72,
         "end_price": 249.25
-      }
+      },
+      "curPrice": 262.93,
+      "change": -3.1,
+      "changePercent": -1.17
     },
     "analysis": {
       "quant_score": 91.2,
@@ -54174,7 +54210,7 @@
         },
         {
           "x": 19.48,
-          "y": 142.3,
+          "y": 117.39,
           "date": "28.09.2026"
         }
       ],
@@ -54190,7 +54226,10 @@
         "net_inc_total": null,
         "start_price": 94.95,
         "end_price": 142.3
-      }
+      },
+      "curPrice": 117.39,
+      "change": -6.34,
+      "changePercent": -5.13
     },
     "analysis": {
       "quant_score": 82.5,
@@ -57164,7 +57203,7 @@
         },
         {
           "x": 19.48,
-          "y": 15.77,
+          "y": 16.31,
           "date": "28.09.2026"
         }
       ],
@@ -57180,7 +57219,10 @@
         "net_inc_total": 307.2,
         "start_price": 22.57,
         "end_price": 15.77
-      }
+      },
+      "curPrice": 16.31,
+      "change": -1.07,
+      "changePercent": -6.16
     },
     "analysis": {
       "quant_score": 86.8,
@@ -58660,7 +58702,7 @@
         },
         {
           "x": 19.48,
-          "y": 343.5,
+          "y": 288.6,
           "date": "28.09.2026"
         }
       ],
@@ -58676,7 +58718,10 @@
         "net_inc_total": 76.8,
         "start_price": 144.8,
         "end_price": 343.5
-      }
+      },
+      "curPrice": 288.6,
+      "change": -0.33,
+      "changePercent": -0.12
     },
     "analysis": {
       "quant_score": 93.4,
@@ -64640,7 +64685,7 @@
         },
         {
           "x": 19.48,
-          "y": 164.01,
+          "y": 165.59,
           "date": "28.09.2026"
         }
       ],
@@ -64656,7 +64701,10 @@
         "net_inc_total": 134.3,
         "start_price": 65.02,
         "end_price": 164.01
-      }
+      },
+      "curPrice": 165.59,
+      "change": -3.68,
+      "changePercent": -2.17
     },
     "analysis": {
       "quant_score": 84,
@@ -79590,7 +79638,7 @@
         },
         {
           "x": 19.48,
-          "y": 362.75,
+          "y": 331.25,
           "date": "28.09.2026"
         }
       ],
@@ -79606,7 +79654,10 @@
         "net_inc_total": 250.9,
         "start_price": 8.36,
         "end_price": 362.75
-      }
+      },
+      "curPrice": 331.25,
+      "change": 2.25,
+      "changePercent": 0.68
     },
     "analysis": {
       "quant_score": 88,
@@ -82265,7 +82316,7 @@
         },
         {
           "x": 19.48,
-          "y": 414,
+          "y": 370.5,
           "date": "28.09.2026"
         }
       ],
@@ -82281,7 +82332,10 @@
         "net_inc_total": 250.9,
         "start_price": 32.78,
         "end_price": 414
-      }
+      },
+      "curPrice": 370.5,
+      "change": 1.25,
+      "changePercent": 0.34
     },
     "analysis": {
       "quant_score": 84,
@@ -91235,7 +91289,7 @@
         },
         {
           "x": 19.48,
-          "y": 206.8,
+          "y": 206,
           "date": "28.09.2026"
         }
       ],
@@ -91251,7 +91305,10 @@
         "net_inc_total": 250.8,
         "start_price": 25.56,
         "end_price": 206.8
-      }
+      },
+      "curPrice": 206,
+      "change": 3.7,
+      "changePercent": 1.83
     },
     "analysis": {
       "quant_score": 92,

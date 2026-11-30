@@ -996,7 +996,7 @@ export default function MarketPulseTab({ onSelectStock }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(340px, 420px) 1fr', gap: 16, marginBottom: 20 }}>
         
         {/* Left Column: Speedometer & Macro Gauges */}
-        <div className="card" style={{ padding: 18, background: '#070a12', border: '1px solid var(--border)' }}>
+        <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', textAlign: 'center', marginBottom: 8 }}>
             KORKU & AÇGÖZLÜLÜK ENDEKSİ (FEAR & GREED)
           </div>
@@ -1192,9 +1192,9 @@ export default function MarketPulseTab({ onSelectStock }) {
 
           {/* Mini Cards: VIX & Truflation */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
-            <div style={{ background: '#0b0f19', border: '1px solid var(--border)', borderRadius: 4, padding: 10, textAlign: 'center' }}>
+            <div style={{ background: 'var(--bg-card-hover, #0b0f19)', border: '1px solid var(--border)', borderRadius: 4, padding: 10, textAlign: 'center' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>VIX ENDEKSİ</div>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#fff', margin: '4px 0 2px 0', fontFamily: 'var(--font-mono)' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-bright, #fff)', margin: '4px 0 2px 0', fontFamily: 'var(--font-mono)' }}>
                 {pulse?.vix?.value || 16.46}
               </div>
               <div style={{ fontSize: 10.5, color: (pulse?.vix?.change_pct || 0) >= 0 ? 'var(--amber)' : 'var(--emerald)', fontWeight: 700 }}>
@@ -1202,12 +1202,12 @@ export default function MarketPulseTab({ onSelectStock }) {
               </div>
             </div>
 
-            <div style={{ background: '#0b0f19', border: '1px solid var(--border)', borderRadius: 4, padding: 10, textAlign: 'center' }}>
+            <div style={{ background: 'var(--bg-card-hover, #0b0f19)', border: '1px solid var(--border)', borderRadius: 4, padding: 10, textAlign: 'center' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
                 <span>TRUFLATION (ABD)</span>
                 <span className="nav-badge cyan" style={{ fontSize: 8, padding: '1px 5px' }}>CANLI</span>
               </div>
-              <div style={{ fontSize: 18, fontWeight: 900, color: '#38bdf8', margin: '4px 0 2px 0', fontFamily: 'var(--font-mono)' }}>
+              <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--cyan)', margin: '4px 0 2px 0', fontFamily: 'var(--font-mono)' }}>
                 %{pulse?.truflation?.rate ? Number(pulse.truflation.rate).toFixed(2) : (pulse?.inflation?.usa ? Number(pulse.inflation.usa).toFixed(2) : '3.09')}
               </div>
               <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
@@ -1315,7 +1315,7 @@ export default function MarketPulseTab({ onSelectStock }) {
 
           {/* Macro Rates Summary Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <div style={{ background: '#090d16', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
+            <div style={{ background: 'var(--bg-card-hover, #090d16)', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>TCMB POLİTİKA FAİZİ</span>
                 <span className="nav-badge emerald" style={{ fontSize: 8.5, padding: '1px 6px' }}>GÜNCEL</span>
@@ -1328,7 +1328,7 @@ export default function MarketPulseTab({ onSelectStock }) {
               </div>
             </div>
 
-            <div style={{ background: '#090d16', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
+            <div style={{ background: 'var(--bg-card-hover, #090d16)', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>FED FONLAMA FAİZİ</span>
                 <span className="nav-badge cyan" style={{ fontSize: 8.5, padding: '1px 6px' }}>FOMC</span>
@@ -1341,7 +1341,7 @@ export default function MarketPulseTab({ onSelectStock }) {
               </div>
             </div>
 
-            <div style={{ background: '#090d16', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
+            <div style={{ background: 'var(--bg-card-hover, #090d16)', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>TÜİK YILLIK TÜFE</span>
                 <span className="nav-badge emerald" style={{ fontSize: 8.5, padding: '1px 6px' }}>EYLÜL</span>
@@ -1354,7 +1354,7 @@ export default function MarketPulseTab({ onSelectStock }) {
               </div>
             </div>
 
-            <div style={{ background: '#090d16', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
+            <div style={{ background: 'var(--bg-card-hover, #090d16)', border: '1px solid var(--border)', borderRadius: 6, padding: '12px 14px' }}>
               <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>DOĞAL KUR KALKANI</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--emerald)', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
                 %{pulse?.rates?.kur_kalkani ? Number(pulse.rates.kur_kalkani).toFixed(1) : '82.4'}
@@ -1424,13 +1424,13 @@ export default function MarketPulseTab({ onSelectStock }) {
         }).filter(sec => sec.stocks.length > 0);
 
         return (
-          <div className="card" style={{ padding: 18, background: '#070a13', border: '1px solid var(--border)', marginBottom: 20 }}>
+          <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)', marginBottom: 20 }}>
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <LayoutGrid size={17} className="text-cyan" />
-                  <span style={{ fontWeight: 800, fontSize: 13.5, color: '#f8fafc', letterSpacing: '0.4px' }}>
+                  <span style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--text-bright)', letterSpacing: '0.4px' }}>
                     SEKTÖREL PİYASA ISI HARİTASI (MARKET HEATMAP)
                   </span>
                   <span className="nav-badge cyan" style={{ fontSize: 9.5, padding: '2px 8px' }}>
@@ -1444,7 +1444,7 @@ export default function MarketPulseTab({ onSelectStock }) {
 
               {/* Controls */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div style={{ display: 'inline-flex', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: 3 }}>
+                <div style={{ display: 'inline-flex', background: 'var(--bg-card-hover)', border: '1px solid var(--border)', borderRadius: 6, padding: 3 }}>
                   <button
                     type="button"
                     className={`chip-btn ${heatmapMarket === 'sp500' ? 'active' : ''}`}
@@ -1479,12 +1479,12 @@ export default function MarketPulseTab({ onSelectStock }) {
                     value={heatmapSearch}
                     onChange={(e) => setHeatmapSearch(e.target.value)}
                     style={{
-                      background: '#0b0f19',
+                      background: 'var(--bg-card)',
                       border: '1px solid var(--border)',
                       borderRadius: 4,
                       padding: '4px 8px 4px 26px',
                       fontSize: 11,
-                      color: '#fff',
+                      color: 'var(--text-main)',
                       width: 110,
                       outline: 'none'
                     }}
@@ -1494,7 +1494,7 @@ export default function MarketPulseTab({ onSelectStock }) {
             </div>
 
             {/* Scale Bar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '6px 12px', borderRadius: 4, marginBottom: 14, flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-card-hover)', padding: '6px 12px', borderRadius: 4, marginBottom: 14, flexWrap: 'wrap', gap: 6 }}>
               <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>
                 Canlı Getiri Renk Skalası:
               </span>
@@ -1515,8 +1515,8 @@ export default function MarketPulseTab({ onSelectStock }) {
                 <div 
                   key={sec.id}
                   style={{
-                    background: '#090d18',
-                    border: '1px solid rgba(255,255,255,0.07)',
+                    background: 'var(--bg-card-hover, #090d18)',
+                    border: '1px solid var(--border)',
                     borderRadius: 6,
                     padding: 10,
                     display: 'flex',
@@ -1524,10 +1524,10 @@ export default function MarketPulseTab({ onSelectStock }) {
                   }}
                 >
                   {/* Sector Header */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingBottom: 6, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingBottom: 6, borderBottom: '1px solid var(--border)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span style={{ fontSize: 13 }}>{sec.icon}</span>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#e2e8f0' }}>{sec.name}</span>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-bright)' }}>{sec.name}</span>
                     </div>
                     <span style={{ fontSize: 9.5, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                       {sec.weight}

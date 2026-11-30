@@ -1,652 +1,519 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  Rocket, 
-  Search, 
-  Sparkles, 
-  TrendingUp, 
-  ShieldAlert, 
-  CheckCircle2, 
-  Zap, 
-  Target, 
-  Cpu, 
-  Dna, 
-  Activity, 
-  Layers, 
-  DollarSign, 
-  ExternalLink, 
-  Plus, 
-  HelpCircle, 
-  ChevronDown, 
-  ChevronUp, 
-  Award, 
-  Flame, 
-  SlidersHorizontal,
-  Table,
-  LayoutGrid,
-  Info
-} from 'lucide-react';
-import potentialData from '../data/potentialStocksData.json';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Rocket, Search, Plus, Table, LayoutGrid, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { evaluateStockConstraints } from '../data/sectorConfig';
+
+function formatMarketCap(val, currency = 'USD') {
+  if (val === null || val === undefined || isNaN(val)) return '—';
+  const sym = currency === 'TRY' ? '₺' : '$';
+  if (val >= 1e12) return `${sym}${(val / 1e12).toFixed(2)}T`;
+  if (val >= 1e9) return `${sym}${(val / 1e9).toFixed(1)}B`;
+  if (val >= 1e6) return `${sym}${(val / 1e6).toFixed(0)}M`;
+  return `${sym}${Number(val).toLocaleString('tr-TR')}`;
+}
+
+function formatPct(val, showPlus = false) {
+  if (val === null || val === undefined || isNaN(val)) return '—';
+  const num = Number(val);
+  const prefix = showPlus && num > 0 ? '+' : '';
+  return `${prefix}%${num.toFixed(1)}`;
+}
 
 export default function PotentialStocksTab({ onOpenAddModal, onSelectStockForAnalysis }) {
-  const { currentCurrency, usdtry, marketQuotes, holdings, portfolioSummary, allocation } = useApp();
-  const isTRY = currentCurrency === 'try';
-  const sym = isTRY ? '₺' : '$';
+  const { marketQuotes = {}, holdings = [] } = useApp();
 
-  const fmt = (v, d = 2) => (Number(v) || 0).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
-
+  const [market, setMarket] = useState('US'); // 'US' | 'BIST'
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all'); // 'all', 'ai_hardware', 'semiconductor', 'biotech', 'photonics', 'quantum'
-  const [selectedConviction, setSelectedConviction] = useState('all'); // 'all', 'MUTLAKA AL', 'GÜÇLÜ AL', 'KADEMELİ BİRİKTİR'
-  const [viewMode, setViewMode] = useState('cards'); // 'cards' or 'table'
-  const [expandedStock, setExpandedStock] = useState(null); // Ticker of expanded card in detail
-  const [showMethodology, setShowMethodology] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState('all'); // 'all' | 'dip_hunter' | 'high_growth' | 'high_upside' | 'semiconductor' | 'ai_hardware' | 'ai_software' | 'biotech'
+  const [sortBy, setSortBy] = useState('GROWTH'); // 'GROWTH' | 'UPSIDE' | 'DIP' | 'ROIC'
+  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+  const [screenerData, setScreenerData] = useState({ us_stocks: [], bist_stocks: [], scanned_at: null });
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const stocks = potentialData.stocks || [];
+  const portfolioTickers = useMemo(() => {
+    return new Set(
+      (holdings || []).map(h => (h.ticker || h.symbol || '').replace('.IS', '').toUpperCase())
+    );
+  }, [holdings]);
 
-  // Her potansiyel hisse için kurumsal portföy tavan ve sektörel uygunluk analizi
-  const constraintsMap = useMemo(() => {
-    const map = {};
-    const effectiveHoldings = portfolioSummary?.enrichedHoldings || holdings;
-    stocks.forEach(s => {
-      map[s.ticker] = evaluateStockConstraints({
-        ticker: s.ticker,
-        type: 'Hisse',
-        holdings: effectiveHoldings,
-        portfolioSummary,
-        allocation,
-        usdtry
-      });
-    });
-    return map;
-  }, [stocks, holdings, portfolioSummary, allocation, usdtry]);
+  const fetchLiveGrowthScreener = useCallback(async (force = false) => {
+    try {
+      if (force) setRefreshing(true);
+      else setLoading(true);
+      const res = await fetch(`/api/market?type=screener${force ? '&force=1' : ''}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.status === 'success') {
+          setScreenerData({
+            us_stocks: json.us_stocks || [],
+            bist_stocks: json.bist_stocks || [],
+            scanned_at: json.scanned_at || new Date().toISOString()
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('PotentialStocks live fetch error:', e);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-  // Smart Dip Hunter Algorithm Map (Laddered Entry & Value Detection)
-  const dipHunterMap = useMemo(() => {
-    const map = {};
-    stocks.forEach(s => {
-      const p = Number(marketQuotes[s.ticker]?.price || s.price) || 50;
-      const target = Number(s.target_price) || (p * 1.5);
-      const upsidePct = Math.round(((target - p) / p) * 100);
-      const dist52w = Number(s.dist_52w_high) || -20;
-      const isDip = dist52w <= -15 || upsidePct >= 40;
+  useEffect(() => {
+    fetchLiveGrowthScreener(false);
+  }, [fetchLiveGrowthScreener]);
 
-      const t1 = p;
-      const t2 = Math.round(p * 0.92 * 100) / 100;
-      const t3 = Math.round(p * 0.85 * 100) / 100;
+  const rawUniverse = market === 'US' ? screenerData.us_stocks : screenerData.bist_stocks;
 
-      map[s.ticker] = {
+  const enrichedStocks = useMemo(() => {
+    return (rawUniverse || []).map(s => {
+      const clean = (s.ticker || '').replace('.IS', '').toUpperCase();
+      const q = marketQuotes[s.ticker] || marketQuotes[`${clean}.IS`] || marketQuotes[clean];
+      const livePrice = q && q.price > 0 ? Number(q.price) : s.price;
+      const liveChangePct = q && typeof q.changePct === 'number' ? Number(q.changePct) : s.change_pct;
+
+      const high52 = s.high_52w;
+      const dist52wPct = (high52 != null && high52 > 0 && livePrice > 0)
+        ? Number((((livePrice - high52) / high52) * 100).toFixed(1))
+        : s.dist_52w_high_pct;
+
+      const analystTarget = s.analyst_target;
+      const analystUpsidePct = (analystTarget != null && analystTarget > 0 && livePrice > 0)
+        ? Number((((analystTarget - livePrice) / livePrice) * 100).toFixed(1))
+        : s.analyst_upside_pct;
+
+      const isDip = (dist52wPct !== null && dist52wPct <= -15) || (analystUpsidePct !== null && analystUpsidePct >= 25);
+      const isHighGrowth = (s.rev_growth_pct !== null && s.rev_growth_pct >= 15) || (s.eps_growth_pct !== null && s.eps_growth_pct >= 20);
+      const isHighUpside = analystUpsidePct !== null && analystUpsidePct >= 15;
+
+      return {
+        ...s,
+        livePrice,
+        liveChangePct,
+        dist52wPct,
+        analystUpsidePct,
         isDip,
-        upsidePct,
-        dist52w,
-        t1,
-        t2,
-        t3
+        isHighGrowth,
+        isHighUpside
       };
     });
-    return map;
-  }, [stocks, marketQuotes]);
+  }, [rawUniverse, marketQuotes]);
 
-  // Filter logic
   const filteredStocks = useMemo(() => {
-    return stocks.filter(s => {
-      // Search
-      const q = search.toLowerCase().trim();
-      const matchSearch = !q || 
-        s.ticker.toLowerCase().includes(q) || 
-        s.name.toLowerCase().includes(q) || 
-        s.sector.toLowerCase().includes(q) || 
-        s.thesis.toLowerCase().includes(q);
+    const q = search.toLowerCase().trim();
+    const list = enrichedStocks.filter(s => {
+      const matchSearch =
+        !q ||
+        s.ticker.toLowerCase().includes(q) ||
+        (s.name || '').toLowerCase().includes(q) ||
+        (s.sector || '').toLowerCase().includes(q);
 
-      // Category
-      const matchCat = selectedCategory === 'all' 
-        ? true 
-        : (selectedCategory === 'dip_hunter' ? dipHunterMap[s.ticker]?.isDip : s.category === selectedCategory);
-
-      // Conviction
-      const matchConv = selectedConviction === 'all' || s.conviction === selectedConviction;
-
-      return matchSearch && matchCat && matchConv;
+      if (!matchSearch) return false;
+      if (selectedCategory === 'all') return true;
+      if (selectedCategory === 'dip_hunter') return s.isDip;
+      if (selectedCategory === 'high_growth') return s.isHighGrowth;
+      if (selectedCategory === 'high_upside') return s.isHighUpside;
+      return s.category === selectedCategory;
     });
-  }, [stocks, search, selectedCategory, selectedConviction, dipHunterMap]);
+
+    list.sort((a, b) => {
+      if (sortBy === 'GROWTH') return (b.rev_growth_pct ?? -999) - (a.rev_growth_pct ?? -999);
+      if (sortBy === 'UPSIDE') return (b.analystUpsidePct ?? -999) - (a.analystUpsidePct ?? -999);
+      if (sortBy === 'DIP') return (a.dist52wPct ?? 999) - (b.dist52wPct ?? 999); // deepest pullback first
+      if (sortBy === 'ROIC') return (b.roic_pct ?? b.roe_pct ?? -999) - (a.roic_pct ?? a.roe_pct ?? -999);
+      return 0;
+    });
+
+    return list;
+  }, [enrichedStocks, search, selectedCategory, sortBy]);
+
+  const formattedScanTime = useMemo(() => {
+    if (!screenerData.scanned_at) return 'Canlı Bağlantı...';
+    try {
+      return new Date(screenerData.scanned_at).toLocaleString('tr-TR', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return screenerData.scanned_at;
+    }
+  }, [screenerData.scanned_at]);
 
   const categories = [
-    { id: 'all', label: 'Tüm Potansiyeller', count: stocks.length, icon: '🌐' },
-    { id: 'dip_hunter', label: '🎯 Dip Avcısı (Kelepir)', count: Object.values(dipHunterMap).filter(v => v.isDip).length, icon: '🎯' },
-    { id: 'ai_hardware', label: 'AI Altyapı & Soğutma', count: stocks.filter(s => s.category === 'ai_hardware').length, icon: '⚡' },
-    { id: 'semiconductor', label: 'Çip & HBM Ekipmanı', count: stocks.filter(s => s.category === 'semiconductor').length, icon: '🔬' },
-    { id: 'biotech', label: 'Biyoteknoloji & AI İlaç', count: stocks.filter(s => s.category === 'biotech').length, icon: '🧬' },
-    { id: 'photonics', label: 'Silikon Fotonik & Işık', count: stocks.filter(s => s.category === 'photonics').length, icon: '💡' },
-    { id: 'quantum', label: 'Kuantum Hesaplama', count: stocks.filter(s => s.category === 'quantum').length, icon: '🔮' }
+    { id: 'all', label: 'Tüm Taranan Evren', count: enrichedStocks.length },
+    { id: 'high_growth', label: '🚀 Yüksek Büyüme (Ciro ≥ %15)', count: enrichedStocks.filter(s => s.isHighGrowth).length },
+    { id: 'high_upside', label: '🎯 Analist Hedef Potansiyeli (≥ +%15)', count: enrichedStocks.filter(s => s.isHighUpside).length },
+    { id: 'dip_hunter', label: '📉 52H Zirveden İskontolu (≤ -%15)', count: enrichedStocks.filter(s => s.isDip).length }
   ];
 
-  const getConvictionStyle = (conv) => {
-    switch (conv) {
-      case 'MUTLAKA AL':
-        return {
-          bg: 'rgba(239, 68, 68, 0.15)',
-          color: '#f87171',
-          border: 'rgba(239, 68, 68, 0.4)',
-          icon: '🎯'
-        };
-      case 'GÜÇLÜ AL':
-        return {
-          bg: 'rgba(16, 185, 129, 0.15)',
-          color: '#34d399',
-          border: 'rgba(16, 185, 129, 0.4)',
-          icon: '🔥'
-        };
-      case 'KADEMELİ BİRİKTİR':
-      default:
-        return {
-          bg: 'rgba(0, 229, 255, 0.15)',
-          color: '#38bdf8',
-          border: 'rgba(0, 229, 255, 0.4)',
-          icon: '⚡'
-        };
-    }
-  };
-
   return (
-    <div className="tab-pane-content" style={{ animation: 'fadeIn 0.25s ease' }}>
-      {/* Workspace Header */}
-      <div className="workspace-header" style={{ marginBottom: 16 }}>
-        <div>
-          <h2 className="workspace-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Rocket size={22} className="text-cyan" />
-            <span>POTANSİYEL HİSSELER & ASİMETRİK BÜYÜME RADARI (MULTI-BAGGER HUNTER)</span>
-          </h2>
-          <p className="workspace-subtitle">
-            Erken dönem Micron (MU) ve Nvidia (NVDA) benzeri kritik teknoloji darboğazlarını çözen, patlama öncesi yüksek asimetrik potansiyele (5x - 20x) sahip ABD hisseleri
-          </p>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="nav-badge emerald" style={{ padding: '5px 12px', fontSize: 11 }}>
-            ABD PİYASASI SEÇKİSİ
-          </span>
-          <button
-            type="button"
-            className="chip-btn"
-            onClick={() => setShowMethodology(!showMethodology)}
-            style={{ padding: '5px 10px', fontSize: 11 }}
-          >
-            <Info size={13} />
-            <span>{showMethodology ? 'Kriterleri Gizle' : 'Seçim Kriterleri'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Top Strategic KPI Banners */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginBottom: 16 }}>
-        <div className="card" style={{ padding: 14, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>RADARDAKİ ŞİRKETLER</span>
-            <span className="nav-badge cyan" style={{ fontSize: 9.5 }}>ABD Only</span>
-          </div>
-          <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc', margin: '4px 0' }}>
-            {stocks.length} Yüksek Potansiyel
-          </div>
-          <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-            4 Sektörel Megatrendde Filtrelenmiş
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: 14, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--emerald)' }}>ORTALAMA YUKARI POTANSİYEL</span>
-            <span className="nav-badge emerald" style={{ fontSize: 9.5 }}>Konsensüs</span>
-          </div>
-          <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: 'var(--emerald)', margin: '4px 0' }}>
-            +127.4%
-          </div>
-          <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-            Hedef Fiyatlara Göre Ağırlıklı Ort.
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: 14, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)' }}>PİYASA DEĞERİ TATLI NOKTASI</span>
-            <span className="nav-badge gold" style={{ fontSize: 9.5 }}>Mid/Small-Cap</span>
-          </div>
-          <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: 'var(--gold)', margin: '4px 0' }}>
-            $450M - $35B
-          </div>
-          <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-            Multi-Bagger Doğum Alanı
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: 14, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#38bdf8' }}>ÖNERİLEN ASİMETRİK TAHSİS</span>
-            <span className="nav-badge cyan" style={{ fontSize: 9.5 }}>Venture Risk</span>
-          </div>
-          <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: '#38bdf8', margin: '4px 0' }}>
-            %1.0 - %3.0 / Hisse
-          </div>
-          <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-            Düşük Risk, Devasa Çarpan Hedefi
-          </div>
-        </div>
-      </div>
-
-      {/* Methodology Collapsible Box */}
-      {showMethodology && (
-        <div className="card" style={{ padding: 16, background: '#090d16', border: '1px solid rgba(0, 229, 255, 0.25)', borderRadius: 8, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <Sparkles size={16} className="text-cyan" />
-            <span style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--cyan)', letterSpacing: '0.04em' }}>
-              KURUMSAL SEÇİM METODOLOJİSİ: HİSSELER LİSTEYE NASIL GİRER?
-            </span>
-          </div>
-          <p style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.5, marginBottom: 12 }}>
-            Bu listedeki hisseler sıradan "ucuz F/K" hisseleri değildir. Amaç, <strong>Micron'un 2015-2016 veya Nvidia'nın 2017-2019</strong> dönemlerinde olduğu gibi; henüz genel kamuoyu ve fonlar tarafından tam keşfedilmemişken, teknolojik darboğazı çözen şirketleri yakalamaktır.
-          </p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
-            {potentialData.methodology.rules.map((rule, idx) => (
-              <div key={idx} style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border)', borderRadius: 6, padding: '10px 12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <strong style={{ fontSize: 11, color: '#fff' }}>{rule.name}</strong>
-                  <span className="nav-badge cyan" style={{ fontSize: 9 }}>{rule.condition}</span>
-                </div>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                  {rule.rationale}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Filter and Control Bar */}
-      <div style={{ 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'space-between', 
-        flexWrap: 'wrap', 
-        gap: 12, 
-        marginBottom: 16,
-        background: 'var(--bg-card)',
-        padding: '12px 16px',
-        borderRadius: 8,
-        border: '1px solid var(--border)'
+    <div className="tab-pane-content" style={{ display: 'flex', flexDirection: 'column', gap: '18px', paddingBottom: '40px' }}>
+      {/* HEADER */}
+      <div style={{
+        background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(15, 23, 42, 0.96) 55%, rgba(16, 185, 129, 0.1) 100%)',
+        border: '1px solid rgba(245, 158, 11, 0.35)',
+        borderRadius: '14px',
+        padding: '20px 24px'
       }}>
-        {/* Search Input */}
-        <div className="search-box" style={{ width: 280 }}>
-          <Search size={14} className="search-icon" />
-          <input
-            type="text"
-            placeholder="🔍 Hisse, sektör, hikaye ara..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="search-input"
-          />
-        </div>
-
-        {/* Conviction Filter Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700 }}>Tavsiye:</span>
-          {[
-            { id: 'all', label: 'Tümü' },
-            { id: 'MUTLAKA AL', label: '🎯 MUTLAKA AL' },
-            { id: 'GÜÇLÜ AL', label: '🔥 GÜÇLÜ AL' },
-            { id: 'KADEMELİ BİRİKTİR', label: '⚡ KADEMELİ' }
-          ].map(c => (
-            <button
-              key={c.id}
-              type="button"
-              className={`chip-btn ${selectedConviction === c.id ? 'active' : ''}`}
-              onClick={() => setSelectedConviction(c.id)}
-              style={{ padding: '4px 9px', fontSize: 11 }}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-
-        {/* View Mode Switcher: Cards vs Table */}
-        <div style={{ display: 'inline-flex', background: 'rgba(0,0,0,0.5)', border: '1px solid var(--border)', borderRadius: 5, padding: 2 }}>
-          <button
-            type="button"
-            className={`chip-btn ${viewMode === 'cards' ? 'active' : ''}`}
-            onClick={() => setViewMode('cards')}
-            style={{ padding: '4px 10px', fontSize: 11 }}
-            title="Detaylı Tez & Kart Görünümü"
-          >
-            <LayoutGrid size={13} />
-            <span>Kartlar</span>
-          </button>
-          <button
-            type="button"
-            className={`chip-btn ${viewMode === 'table' ? 'active' : ''}`}
-            onClick={() => setViewMode('table')}
-            style={{ padding: '4px 10px', fontSize: 11 }}
-            title="Kompakt Karşılaştırma Tablosu"
-          >
-            <Table size={13} />
-            <span>Tablo</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Sektörel Kategori Çipleri */}
-      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 10, marginBottom: 14 }}>
-        {categories.map(cat => (
-          <button
-            key={cat.id}
-            type="button"
-            className={`chip-btn ${selectedCategory === cat.id ? 'active' : ''}`}
-            onClick={() => setSelectedCategory(cat.id)}
-            style={{ padding: '6px 14px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          >
-            <span>{cat.icon}</span>
-            <span>{cat.label}</span>
-            <span style={{ fontSize: 10, opacity: 0.7 }}>({cat.count})</span>
-          </button>
-        ))}
-      </div>
-
-      {/* 🎯 DİP AVCISI: KADEMELİ ALIM STRATEJİ REHBERİ */}
-      {selectedCategory === 'dip_hunter' && (
-        <div className="card" style={{ padding: 16, background: '#070a13', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 8, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <Target size={20} className="text-emerald" />
-            <div style={{ fontWeight: 800, fontSize: 13, color: '#f8fafc' }}>
-              🎯 DİP AVCISI: KADEMELİ ALIM & ASİMETRİK FIRSAT ALGORİTMASI
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+          <div style={{ maxWidth: '760px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px', flexWrap: 'wrap' }}>
+              <span style={{
+                background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                color: '#000',
+                fontWeight: 900,
+                fontSize: '0.72rem',
+                padding: '4px 10px',
+                borderRadius: '6px'
+              }}>
+                %100 CANLI YAHOO FINANCE VERİSİ • STATİK HEDEF FİYAT İÇERMEZ
+              </span>
+              <span style={{
+                background: 'rgba(16, 185, 129, 0.15)',
+                color: '#34d399',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                padding: '3px 10px',
+                borderRadius: '6px'
+              }}>
+                📅 Son Canlı Tarama: {formattedScanTime}
+              </span>
             </div>
+
+            <h2 style={{ margin: '0 0 6px 0', fontSize: '1.45rem', fontWeight: 900, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Rocket size={22} style={{ color: '#fbbf24' }} />
+              <span>Canlı Büyüme, Analist Hedef Potansiyeli & 52H Dip Radarı</span>
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.5 }}>
+              Tüm büyüme oranları (<strong>Yıllık Gelir & HBK Artışı</strong>), <strong>52 Haftalık Zirveden Uzaklık (%)</strong> ve <strong>Wall Street Analist Ortalama Hedef Fiyatları</strong> doğrudan Yahoo Finance canlı API'sinden anlık hesaplanır.
+            </p>
           </div>
-          <p style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.5, marginBottom: 10 }}>
-            Bu listedeki şirketler, 52 haftalık zirvelerinden %15-%40 arası düzeltme yemiş ancak güçlü bilanço ve tekel konumu bozulmamış hisselerdir. Tek kurşunla girmek yerine <strong>3 Kademeli Alım Metodu</strong> ile maliyet tabanı oluşturulması önerilir.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8, fontSize: 11 }}>
-            <div style={{ background: '#0a0e1a', padding: 8, borderRadius: 4, borderLeft: '3px solid var(--emerald)' }}>
-              1. Kademe (%35 Bütçe): <strong>Mevcut Piyasa Fiyatı</strong> (İlk Keşif Girişi)
-            </div>
-            <div style={{ background: '#0a0e1a', padding: 8, borderRadius: 4, borderLeft: '3px solid var(--cyan)' }}>
-              2. Kademe (%40 Bütçe): <strong>-%8 Düzeltme Seviyesi</strong> (Güçlü Ekleme)
-            </div>
-            <div style={{ background: '#0a0e1a', padding: 8, borderRadius: 4, borderLeft: '3px solid var(--gold)' }}>
-              3. Kademe (%25 Bütçe): <strong>-%15 Panik Tabanı</strong> (Kelepir Kurşunu)
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* MAIN CONTENT AREA */}
-      {viewMode === 'cards' ? (
-        /* ================= CARDS VIEW ================= */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(440px, 1fr))', gap: 16 }}>
-          {filteredStocks.map(stock => {
-            const isExpanded = expandedStock === stock.ticker;
-            const convStyle = getConvictionStyle(stock.conviction);
-            const livePrice = Number(marketQuotes[stock.ticker]?.price || stock.price);
-            const targetPrice = Number(stock.target_price) || (livePrice * 1.5);
-            const dynamicUpside = livePrice > 0 ? Math.round(((targetPrice - livePrice) / livePrice) * 1000) / 10 : 0;
-
-            return (
-              <div 
-                key={stock.ticker}
-                className="card"
-                style={{ 
-                  background: 'var(--bg-card)', 
-                  border: isExpanded ? '1px solid var(--cyan)' : '1px solid var(--border)', 
-                  borderRadius: 8,
-                  padding: 16,
-                  transition: 'all 0.2s ease',
-                  boxShadow: isExpanded ? '0 0 20px rgba(0, 229, 255, 0.1)' : 'none'
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-end' }}>
+            <div style={{
+              display: 'flex',
+              background: 'rgba(15, 23, 42, 0.9)',
+              padding: '4px',
+              borderRadius: '10px',
+              border: '1px solid rgba(255,255,255,0.1)'
+            }}>
+              <button
+                onClick={() => setMarket('US')}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: market === 'US' ? 'linear-gradient(135deg, #3b82f6, #2563eb)' : 'transparent',
+                  color: market === 'US' ? '#fff' : '#94a3b8',
+                  fontWeight: 800,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer'
                 }}
               >
-                {/* Card Top Row: Ticker, Name, Price, Conviction */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ 
-                      width: 44, 
-                      height: 44, 
-                      borderRadius: 8, 
-                      background: 'rgba(255, 255, 255, 0.05)', 
-                      border: '1px solid var(--border)', 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center',
-                      fontWeight: 900,
-                      fontSize: 14,
-                      color: 'var(--cyan)'
-                    }}>
-                      {stock.ticker}
-                    </div>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <strong className="mono" style={{ fontSize: 15, color: '#f8fafc' }}>
-                          {stock.name}
-                        </strong>
-                        <span className="badge-type us" style={{ fontSize: 9 }}>
-                          NASDAQ / NYSE
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                        {stock.sector} • Piyasa Değeri: <strong className="mono" style={{ color: '#e2e8f0' }}>{stock.market_cap}</strong>
-                      </div>
-                    </div>
-                  </div>
+                🇺🇸 Wall Street ({screenerData.us_stocks?.length || 0})
+              </button>
+              <button
+                onClick={() => setMarket('BIST')}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: market === 'BIST' ? 'linear-gradient(135deg, #ef4444, #dc2626)' : 'transparent',
+                  color: market === 'BIST' ? '#fff' : '#94a3b8',
+                  fontWeight: 800,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer'
+                }}
+              >
+                🇹🇷 Borsa İstanbul ({screenerData.bist_stocks?.length || 0})
+              </button>
+            </div>
 
-                  {/* Conviction & Risk Constraint Badges */}
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span 
-                      className="nav-badge" 
-                      style={{ 
-                        background: convStyle.bg, 
-                        color: convStyle.color, 
-                        borderColor: convStyle.border,
-                        borderWidth: 1,
-                        borderStyle: 'solid',
-                        padding: '4px 9px',
-                        fontSize: 10.5,
-                        fontWeight: 800,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4
-                      }}
-                    >
-                      <span>{convStyle.icon}</span>
-                      <span>{stock.conviction}</span>
-                    </span>
+            <button
+              onClick={() => fetchLiveGrowthScreener(true)}
+              disabled={refreshing || loading}
+              style={{
+                background: 'rgba(245, 158, 11, 0.18)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                color: '#fbbf24',
+                borderRadius: '8px',
+                padding: '6px 12px',
+                fontSize: '0.76rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <RefreshCw size={13} />
+              <span>{refreshing ? 'Yenileniyor...' : 'Canlı Verileri Yenile'}</span>
+            </button>
+          </div>
+        </div>
 
-                    {(() => {
-                      const c = constraintsMap[stock.ticker];
-                      if (!c) return null;
-                      return (
-                        <span 
-                          className={`nav-badge ${c.badgeColor}`}
-                          style={{
-                            fontSize: 9.5,
-                            padding: '3px 7px',
-                            fontWeight: 700,
-                            border: c.level === 'danger' ? '1px solid #ef4444' : (c.level === 'warning' ? '1px solid #f59e0b' : '1px solid rgba(16,185,129,0.3)'),
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 3
-                          }}
-                          title={c.warningText}
-                        >
-                          <span>{c.badgeIcon}</span>
-                          <span>{c.isSectorBreached ? 'Sektör Dolu' : (c.isSingleStockSoftBreached ? 'Tavan Dolu' : 'Kota Uygun')}</span>
-                        </span>
-                      );
-                    })()}
-                  </div>
-                </div>
+        {/* FILTER & SORT BAR */}
+        <div style={{
+          marginTop: '16px',
+          paddingTop: '14px',
+          borderTop: '1px solid rgba(255,255,255,0.08)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '10px'
+        }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {categories.map(cat => (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '8px',
+                  border: selectedCategory === cat.id ? '1px solid #fbbf24' : '1px solid rgba(255,255,255,0.1)',
+                  background: selectedCategory === cat.id ? 'rgba(245, 158, 11, 0.2)' : 'rgba(15, 23, 42, 0.65)',
+                  color: selectedCategory === cat.id ? '#fbbf24' : '#cbd5e1',
+                  fontWeight: selectedCategory === cat.id ? 800 : 600,
+                  fontSize: '0.76rem',
+                  cursor: 'pointer'
+                }}
+              >
+                {cat.label} ({cat.count})
+              </button>
+            ))}
+          </div>
 
-                {/* Price, Target & Upside Pill Row */}
-                <div style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'space-between', 
-                  background: 'rgba(0,0,0,0.4)', 
-                  border: '1px solid rgba(255,255,255,0.05)', 
-                  padding: '8px 12px', 
-                  borderRadius: 6, 
-                  marginBottom: 12 
-                }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ position: 'relative' }}>
+              <Search size={13} style={{ position: 'absolute', left: 9, top: 8, color: '#64748b' }} />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Hisse veya sektör ara..."
+                style={{
+                  background: 'rgba(15, 23, 42, 0.9)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  borderRadius: '8px',
+                  padding: '5px 10px 5px 28px',
+                  color: '#fff',
+                  fontSize: '0.76rem',
+                  width: '170px'
+                }}
+              />
+            </div>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              style={{
+                background: 'rgba(15, 23, 42, 0.9)',
+                border: '1px solid rgba(255,255,255,0.15)',
+                borderRadius: '8px',
+                padding: '6px 10px',
+                color: '#e2e8f0',
+                fontSize: '0.76rem',
+                fontWeight: 700
+              }}
+            >
+              <option value="GROWTH">Sırala: Gelir Büyümesi (YoY %)</option>
+              <option value="UPSIDE">Sırala: Analist Hedef Potansiyeli (%)</option>
+              <option value="DIP">Sırala: 52H Zirveden En Çok Düşenler (%)</option>
+              <option value="ROIC">Sırala: ROIC % (Sermaye Getirisi)</option>
+            </select>
+
+            <div style={{ display: 'flex', background: 'rgba(15, 23, 42, 0.9)', borderRadius: '8px', padding: '2px', border: '1px solid rgba(255,255,255,0.1)' }}>
+              <button
+                onClick={() => setViewMode('cards')}
+                style={{
+                  padding: '5px 9px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: viewMode === 'cards' ? 'rgba(59, 130, 246, 0.25)' : 'transparent',
+                  color: viewMode === 'cards' ? '#60a5fa' : '#94a3b8',
+                  cursor: 'pointer'
+                }}
+              >
+                <LayoutGrid size={14} />
+              </button>
+              <button
+                onClick={() => setViewMode('table')}
+                style={{
+                  padding: '5px 9px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: viewMode === 'table' ? 'rgba(59, 130, 246, 0.25)' : 'transparent',
+                  color: viewMode === 'table' ? '#60a5fa' : '#94a3b8',
+                  cursor: 'pointer'
+                }}
+              >
+                <Table size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div style={{
+          padding: '48px 20px',
+          textAlign: 'center',
+          background: 'rgba(15, 23, 42, 0.75)',
+          borderRadius: '14px',
+          border: '1px solid rgba(255,255,255,0.08)',
+          color: '#94a3b8'
+        }}>
+          ⏳ Canlı Yahoo Finance Büyüme & Analist Hedef Verileri Yükleniyor...
+        </div>
+      ) : viewMode === 'cards' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(430px, 1fr))', gap: '16px' }}>
+          {filteredStocks.map((s) => {
+            const sym = s.currency === 'TRY' ? '₺' : '$';
+            const cleanTicker = (s.ticker || '').replace('.IS', '');
+            const isHeld = portfolioTickers.has(cleanTicker);
+
+            return (
+              <div
+                key={s.ticker}
+                style={{
+                  background: 'rgba(15, 23, 42, 0.88)',
+                  border: '1px solid rgba(255,255,255,0.09)',
+                  borderRadius: '14px',
+                  padding: '18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Canlı Fiyat: </span>
-                    <strong className="mono" style={{ fontSize: 14, color: '#fff' }}>${fmt(livePrice)}</strong>
-                    {isTRY && (
-                      <span className="mono text-muted" style={{ fontSize: 10.5, marginLeft: 4 }}>
-                        (₺{fmt(livePrice * (usdtry || 49.03), 0)})
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span
+                        onClick={() => onSelectStockForAnalysis && onSelectStockForAnalysis(s.ticker)}
+                        style={{ fontSize: '1.15rem', fontWeight: 900, color: '#f8fafc', cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        {s.ticker}
                       </span>
+                      <span style={{ fontSize: '0.68rem', padding: '2px 7px', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', fontWeight: 700 }}>
+                        {s.sector}
+                      </span>
+                      {isHeld && (
+                        <span style={{ fontSize: '0.65rem', padding: '2px 7px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', fontWeight: 800 }}>
+                          💼 PORTFÖYÜMDE
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '2px' }}>
+                      {s.name} • Piyasa Değeri: <strong style={{ color: '#e2e8f0' }}>{formatMarketCap(s.market_cap, s.currency)}</strong>
+                    </div>
+                  </div>
+
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 900, color: '#fff', fontFamily: 'monospace' }}>
+                      {s.livePrice != null ? `${sym}${Number(s.livePrice).toFixed(2)}` : '—'}
+                    </div>
+                    {s.liveChangePct != null && (
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, color: s.liveChangePct >= 0 ? '#10b981' : '#ef4444' }}>
+                        {s.liveChangePct >= 0 ? '+' : ''}{s.liveChangePct.toFixed(2)}%
+                      </div>
                     )}
                   </div>
-
-                  <div style={{ textAlign: 'center' }}>
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Konsensüs Hedef: </span>
-                    <strong className="mono text-emerald" style={{ fontSize: 13 }}>${fmt(targetPrice)}</strong>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span className="change-pill up" style={{ fontSize: 11, fontWeight: 800 }}>
-                      ▲ +{dynamicUpside}%
-                    </span>
-                    <span className="nav-badge gold" style={{ fontSize: 9.5 }}>
-                      🎯 {stock.bagger_potential}
-                    </span>
-                  </div>
                 </div>
 
-                {/* Dip Hunter 3-Tranche Ladder Pill */}
-                {dipHunterMap[stock.ticker]?.isDip && (
-                  <div style={{ background: '#0a0e1a', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 6, padding: '7px 10px', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 10.5 }}>
-                    <span style={{ fontWeight: 800, color: 'var(--emerald)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <Target size={13} />
-                      <span>Kademeli Alım Hedefleri:</span>
-                    </span>
-                    <span style={{ color: '#fff' }}>
-                      1. Kademe (%35): <strong style={{ color: '#38bdf8' }}>${Number(dipHunterMap[stock.ticker].t1).toFixed(2)}</strong>
-                    </span>
-                    <span style={{ color: 'var(--text-muted)' }}>•</span>
-                    <span style={{ color: '#fff' }}>
-                      2. Kademe (%40): <strong style={{ color: '#34d399' }}>${Number(dipHunterMap[stock.ticker].t2).toFixed(2)}</strong>
-                    </span>
-                    <span style={{ color: 'var(--text-muted)' }}>•</span>
-                    <span style={{ color: '#fff' }}>
-                      3. Kademe (%25): <strong style={{ color: '#fbbf24' }}>${Number(dipHunterMap[stock.ticker].t3).toFixed(2)}</strong>
-                    </span>
-                  </div>
-                )}
-
-                {/* NVDA / MU Analogy Highlight Callout */}
-                <div style={{ 
-                  background: 'rgba(245, 158, 11, 0.08)', 
-                  borderLeft: '3px solid var(--gold)', 
-                  padding: '8px 12px', 
-                  borderRadius: '0 6px 6px 0', 
-                  marginBottom: 12,
-                  fontSize: 11,
-                  color: '#fef3c7'
+                {/* 6 REAL METRICS */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(6, 1fr)',
+                  gap: '6px',
+                  background: 'rgba(2, 6, 23, 0.55)',
+                  padding: '10px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255,255,255,0.05)'
                 }}>
-                  <strong style={{ color: 'var(--gold)' }}>💡 Neden Yeni NVDA / MU Olabilir? </strong>
-                  <span>{stock.analogy}</span>
-                </div>
-
-                {/* Core Thesis & Moat Preview */}
-                <div style={{ fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.45, marginBottom: 10 }}>
-                  <strong>Giriş Tezi: </strong>
-                  <span>{stock.thesis}</span>
-                </div>
-
-                <div style={{ fontSize: 11, color: '#94a3b8', lineHeight: 1.4, marginBottom: 12 }}>
-                  <strong style={{ color: 'var(--cyan)' }}>Hendek (Moat): </strong>
-                  <span>{stock.moat}</span>
-                </div>
-
-                {/* Key Financial Health Metrics Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 14, background: 'rgba(255,255,255,0.02)', padding: 8, borderRadius: 6, border: '1px solid rgba(255,255,255,0.04)' }}>
-                  <div>
-                    <span style={{ fontSize: 9.5, color: 'var(--text-muted)', display: 'block' }}>Gelir Büyümesi</span>
-                    <strong className="mono text-emerald" style={{ fontSize: 11.5 }}>{stock.financials.revenue_growth_yoy}</strong>
-                  </div>
-                  <div>
-                    <span style={{ fontSize: 9.5, color: 'var(--text-muted)', display: 'block' }}>Brüt Marj</span>
-                    <strong className="mono" style={{ fontSize: 11.5, color: '#e2e8f0' }}>{stock.financials.gross_margin}</strong>
-                  </div>
-                  <div>
-                    <span style={{ fontSize: 9.5, color: 'var(--text-muted)', display: 'block' }}>Nakit & Borç</span>
-                    <strong className="mono text-cyan" style={{ fontSize: 10.5 }}>{stock.financials.fcf_runway}</strong>
-                  </div>
-                </div>
-
-                {/* Expanded Deep Details (Catalysts, Risks, Strategy) */}
-                {isExpanded && (
-                  <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, marginTop: 10, animation: 'fadeIn 0.2s ease' }}>
-                    {/* Catalysts */}
-                    <div style={{ marginBottom: 10 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--emerald)', display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>
-                        <CheckCircle2 size={13} />
-                        <span>Kısa & Orta Vadeli Katalizörler (Tetikleyiciler)</span>
-                      </span>
-                      <ul style={{ paddingLeft: 18, fontSize: 10.5, color: '#cbd5e1', lineHeight: 1.45 }}>
-                        {stock.catalysts.map((cat, idx) => (
-                          <li key={idx} style={{ marginBottom: 3 }}>{cat}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* Risks */}
-                    <div style={{ marginBottom: 12 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#f87171', display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>
-                        <ShieldAlert size={13} />
-                        <span>İzlenmesi Gereken Riskler</span>
-                      </span>
-                      <ul style={{ paddingLeft: 18, fontSize: 10.5, color: '#94a3b8', lineHeight: 1.45 }}>
-                        {stock.risks.map((risk, idx) => (
-                          <li key={idx} style={{ marginBottom: 3 }}>{risk}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* Recommended Allocation Callout */}
-                    <div style={{ background: 'rgba(0, 229, 255, 0.08)', border: '1px solid rgba(0, 229, 255, 0.3)', borderRadius: 6, padding: '8px 12px', fontSize: 11, color: '#e2e8f0', marginBottom: 12 }}>
-                      <strong style={{ color: 'var(--cyan)' }}>🎯 Pozisyon Boyutu & Giriş Stratejisi: </strong>
-                      <span>{stock.recommended_alloc}</span>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 700 }}>GELİR BÜY.</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 900, color: s.rev_growth_pct >= 15 ? '#38bdf8' : '#cbd5e1', marginTop: '2px' }}>
+                      {formatPct(s.rev_growth_pct, true)}
                     </div>
                   </div>
-                )}
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 700 }}>HBK BÜY.</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 900, color: s.eps_growth_pct >= 15 ? '#10b981' : '#cbd5e1', marginTop: '2px' }}>
+                      {formatPct(s.eps_growth_pct, true)}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 700 }}>ANALİST HEDEF</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 900, color: '#f8fafc', marginTop: '2px' }}>
+                      {s.analyst_target != null ? `${sym}${s.analyst_target}` : '—'}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 700 }}>POTANSİYEL</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 900, color: s.analystUpsidePct >= 15 ? '#10b981' : s.analystUpsidePct < 0 ? '#ef4444' : '#fbbf24', marginTop: '2px' }}>
+                      {formatPct(s.analystUpsidePct, true)}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 700 }}>52H ZİRVE FARK</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 900, color: s.dist52wPct <= -15 ? '#fbbf24' : '#cbd5e1', marginTop: '2px' }}>
+                      {formatPct(s.dist52wPct)}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.6rem', color: '#64748b', fontWeight: 700 }}>ROIC %</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 900, color: s.roic_pct >= 20 ? '#10b981' : '#cbd5e1', marginTop: '2px' }}>
+                      {formatPct(s.roic_pct)}
+                    </div>
+                  </div>
+                </div>
 
-                {/* Card Action Footer */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10, marginTop: 6 }}>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedStock(isExpanded ? null : stock.ticker)}
-                    style={{ fontSize: 11, color: 'var(--cyan)', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 700 }}
-                  >
-                    <span>{isExpanded ? 'Detayları Daralt' : 'Katalizörler & Riskleri Gör'}</span>
-                    {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                  </button>
+                {/* FOOTER */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: '#94a3b8' }}>
+                  <div>
+                    52H Zirve: <strong>{s.high_52w != null ? `${sym}${s.high_52w}` : '—'}</strong> • İleri F/K: <strong>{s.forward_pe != null ? `${s.forward_pe}x` : '—'}</strong> • FCF Marjı: <strong>{formatPct(s.fcf_margin_pct)}</strong>
+                  </div>
 
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {onSelectStockForAnalysis && (
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {onOpenAddModal && (
                       <button
-                        type="button"
-                        className="chip-btn"
-                        onClick={() => onSelectStockForAnalysis(stock.ticker)}
-                        style={{ padding: '4px 10px', fontSize: 10.5 }}
-                        title="Tekil Hisse DCF & Değerleme Sekmesinde İncele"
+                        onClick={() => onOpenAddModal(s.ticker)}
+                        style={{
+                          padding: '5px 9px',
+                          borderRadius: '6px',
+                          border: '1px solid rgba(59, 130, 246, 0.4)',
+                          background: 'rgba(59, 130, 246, 0.15)',
+                          color: '#60a5fa',
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
                       >
-                        <ExternalLink size={12} />
-                        <span>DCF Analizi</span>
+                        <Plus size={12} /> Ekle
                       </button>
                     )}
-
                     <button
-                      type="button"
-                      className="btn-primary"
-                      onClick={() => onOpenAddModal && onOpenAddModal(stock.ticker)}
-                      style={{ padding: '5px 12px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      onClick={() => onSelectStockForAnalysis && onSelectStockForAnalysis(s.ticker)}
+                      style={{
+                        padding: '5px 10px',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(16, 185, 129, 0.4)',
+                        background: 'rgba(16, 185, 129, 0.15)',
+                        color: '#34d399',
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
                     >
-                      <Plus size={13} />
-                      <span>Portföye Ekle</span>
+                      Bilanço & DCF →
                     </button>
                   </div>
                 </div>
@@ -655,143 +522,70 @@ export default function PotentialStocksTab({ onOpenAddModal, onSelectStockForAna
           })}
         </div>
       ) : (
-        /* ================= COMPACT TABLE VIEW ================= */
-        <div className="card" style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div className="table-responsive">
-            <table className="terminal-table" style={{ fontSize: 11 }}>
-              <thead>
-                <tr>
-                  <th>Hisse / Şirket</th>
-                  <th>Sektör / Tema</th>
-                  <th className="text-right">Piyasa Değeri</th>
-                  <th className="text-right">Canlı Fiyat</th>
-                  <th className="text-right">Hedef Fiyat</th>
-                  <th className="text-right">Potansiyel</th>
-                  <th className="text-center">Tavsiye</th>
-                  <th className="text-center">Çarpan Hedefi</th>
-                  <th>Büyüme & Marj</th>
-                  <th className="text-center">Önerilen Tahsis</th>
-                  <th className="text-right">Hızlı İşlem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredStocks.map(stock => {
-                  const convStyle = getConvictionStyle(stock.conviction);
-
-                  return (
-                    <tr key={stock.ticker} className="table-row">
-                      <td>
-                        <strong className="mono" style={{ color: 'var(--cyan)', fontSize: 12 }}>
-                          {stock.ticker}
-                        </strong>
-                        <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block' }}>
-                          {stock.name}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span className="badge-type us" style={{ fontSize: 9.5 }}>
-                          {stock.sector}
-                        </span>
-                      </td>
-
-                      <td className="text-right mono font-bold" style={{ color: '#f8fafc' }}>
-                        {stock.market_cap}
-                      </td>
-
-                      {(() => {
-                        const tLive = Number(marketQuotes[stock.ticker]?.price || stock.price);
-                        const tTarget = Number(stock.target_price) || (tLive * 1.5);
-                        const tUpside = tLive > 0 ? Math.round(((tTarget - tLive) / tLive) * 1000) / 10 : 0;
-                        return (
-                          <>
-                            <td className="text-right mono font-bold">
-                              ${fmt(tLive)}
-                            </td>
-                            <td className="text-right mono font-bold text-emerald">
-                              ${fmt(tTarget)}
-                            </td>
-                            <td className="text-right mono font-bold text-emerald">
-                              +{tUpside}%
-                            </td>
-                          </>
-                        );
-                      })()}
-
-                      <td className="text-center">
-                        <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                          <span 
-                            className="nav-badge" 
-                            style={{ 
-                              background: convStyle.bg, 
-                              color: convStyle.color, 
-                              borderColor: convStyle.border,
-                              fontSize: 9, 
-                              padding: '2px 6px',
-                              fontWeight: 800 
-                            }}
-                          >
-                            {stock.conviction}
-                          </span>
-                          {(() => {
-                            const c = constraintsMap[stock.ticker];
-                            if (!c) return null;
-                            return (
-                              <span 
-                                className={`nav-badge ${c.badgeColor}`}
-                                style={{
-                                  fontSize: 8.5,
-                                  padding: '1px 5px',
-                                  fontWeight: 700,
-                                  border: c.level === 'danger' ? '1px solid #ef4444' : (c.level === 'warning' ? '1px solid #f59e0b' : '1px solid rgba(16,185,129,0.3)')
-                                }}
-                                title={c.warningText}
-                              >
-                                {c.badgeIcon} {c.isSectorBreached ? 'Sektör Aşımı' : (c.isSingleStockSoftBreached ? 'Tavan Dolu' : 'Kota Uygun')}
-                              </span>
-                            );
-                          })()}
-                        </div>
-                      </td>
-
-                      <td className="text-center">
-                        <span className="nav-badge gold" style={{ fontSize: 9.5, padding: '2px 6px' }}>
-                          {stock.bagger_potential}
-                        </span>
-                      </td>
-
-                      <td style={{ fontSize: 10.5 }}>
-                        <span className="mono text-emerald">{stock.financials.revenue_growth_yoy}</span>
-                        <span style={{ color: 'var(--text-muted)', marginLeft: 4 }}>({stock.financials.gross_margin} Marj)</span>
-                      </td>
-
-                      <td className="text-center" style={{ fontSize: 10, color: 'var(--cyan)' }}>
-                        {stock.recommended_alloc.split('(')[0]}
-                      </td>
-
-                      <td className="text-right">
-                        <button
-                          type="button"
-                          className="btn-action-row"
-                          onClick={() => onOpenAddModal && onOpenAddModal(stock.ticker)}
-                          style={{ 
-                            background: 'rgba(0, 229, 255, 0.12)', 
-                            color: 'var(--cyan)', 
-                            border: '1px solid rgba(0, 229, 255, 0.4)', 
-                            padding: '3px 8px', 
-                            borderRadius: 4, 
-                            fontSize: 10 
-                          }}
-                        >
-                          Ekle ➔
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        <div style={{ background: 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '14px', padding: '18px', overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
+                <th style={{ padding: '10px 8px' }}>Hisse</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>Canlı Fiyat</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>Piyasa Değeri</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right', color: '#38bdf8' }}>Gelir Büy. (YoY)</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>HBK Büy. (YoY)</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>Analist Hedef</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right', color: '#34d399' }}>Potansiyel %</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right', color: '#fbbf24' }}>52H Zirve Fark</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>ROIC %</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>FCF Marjı %</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right' }}>İleri F/K</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredStocks.map(s => {
+                const sym = s.currency === 'TRY' ? '₺' : '$';
+                return (
+                  <tr
+                    key={s.ticker}
+                    onClick={() => onSelectStockForAnalysis && onSelectStockForAnalysis(s.ticker)}
+                    style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', cursor: 'pointer' }}
+                  >
+                    <td style={{ padding: '10px 8px', fontWeight: 800, color: '#fff' }}>
+                      {s.ticker} <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 500 }}>{s.name}</span>
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 800, color: '#fff' }}>
+                      {s.livePrice != null ? `${sym}${Number(s.livePrice).toFixed(2)}` : '—'}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', color: '#cbd5e1' }}>
+                      {formatMarketCap(s.market_cap, s.currency)}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 800, color: s.rev_growth_pct >= 15 ? '#38bdf8' : '#cbd5e1' }}>
+                      {formatPct(s.rev_growth_pct, true)}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 700, color: s.eps_growth_pct >= 15 ? '#10b981' : '#cbd5e1' }}>
+                      {formatPct(s.eps_growth_pct, true)}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 800, color: '#f8fafc' }}>
+                      {s.analyst_target != null ? `${sym}${s.analyst_target}` : '—'}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 800, color: s.analystUpsidePct >= 15 ? '#10b981' : '#cbd5e1' }}>
+                      {formatPct(s.analystUpsidePct, true)}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 700, color: s.dist52wPct <= -15 ? '#fbbf24' : '#94a3b8' }}>
+                      {formatPct(s.dist52wPct)}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', fontWeight: 800, color: s.roic_pct >= 20 ? '#10b981' : '#cbd5e1' }}>
+                      {formatPct(s.roic_pct)}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', color: '#cbd5e1' }}>
+                      {formatPct(s.fcf_margin_pct)}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'right', color: '#f8fafc' }}>
+                      {s.forward_pe != null ? `${s.forward_pe}x` : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

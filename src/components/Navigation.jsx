@@ -47,23 +47,11 @@ export default function Navigation() {
             <button
               key={tab.id}
               type="button"
-              className={`nav-tab-btn ${isActive ? 'active' : ''}`}
+              className={`nav-tab-btn ${isActive ? 'active' : ''} ${tab.highlight ? 'highlight-tab' : ''}`}
               onClick={() => setActiveTab(tab.id)}
-              style={{ 
-                whiteSpace: 'nowrap',
-                background: isActive 
-                  ? (tab.highlight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(0, 229, 255, 0.12)') 
-                  : (tab.highlight ? 'rgba(245, 158, 11, 0.05)' : 'transparent'),
-                borderColor: isActive 
-                  ? (tab.highlight ? 'var(--gold)' : 'var(--cyan)') 
-                  : (tab.highlight ? 'rgba(245, 158, 11, 0.25)' : 'transparent'),
-                color: isActive 
-                  ? (tab.highlight ? 'var(--gold)' : 'var(--cyan)') 
-                  : (tab.highlight ? '#fef3c7' : 'var(--text-muted)')
-              }}
             >
-              <Icon size={14} className="nav-icon" style={{ color: tab.highlight && !isActive ? 'var(--gold)' : 'inherit' }} />
-              <span className="nav-label" style={{ fontWeight: tab.highlight ? 800 : 700 }}>
+              <Icon size={14} className="nav-icon" />
+              <span className="nav-label">
                 {tab.label}
               </span>
               {tab.badge && (

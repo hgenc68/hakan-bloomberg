@@ -3039,11 +3039,11 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
         </div>
 
         {/* 💡 BİR BAKIŞTA HİSSE TEŞHİSİ (YATIRIMCI TERCÜMANI) */}
-        <div style={{ background: '#070a14', border: '1px solid rgba(6,182,212,0.3)', borderRadius: 8, padding: 14, marginBottom: 16 }}>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8, padding: 14, marginBottom: 16, boxShadow: 'var(--card-shadow)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Sparkles size={16} className="text-cyan" />
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#e2e8f0', letterSpacing: '0.3px' }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-bright)', letterSpacing: '0.3px' }}>
                 💡 BİR BAKIŞTA 3 SANİYELİK HİSSE TEŞHİSİ (AKILLI FİNANS TERCÜMANI)
               </span>
             </div>
@@ -3052,17 +3052,17 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10 }}>
             {/* 1. Değerleme Durumu */}
-            <div style={{ background: '#0b101d', padding: 10, borderRadius: 6, borderLeft: `3px solid ${isUndervalued ? 'var(--emerald)' : 'var(--amber)'}` }}>
+            <div style={{ background: 'var(--bg-card-hover, #0b101d)', border: '1px solid var(--border)', padding: 10, borderRadius: 6, borderLeft: `3px solid ${isUndervalued ? 'var(--emerald)' : 'var(--amber)'}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>1. DEĞERLEME (PAHALI MI / UCUZ MU?)</span>
                 <span className={`nav-badge ${isUndervalued ? 'emerald' : 'gold'}`} style={{ fontSize: 9, padding: '1px 6px' }}>
                   {isUndervalued ? 'İskontolu' : 'Primli'}
                 </span>
               </div>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', marginTop: 4 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-bright)', marginTop: 4 }}>
                 {isUndervalued ? '🟢 Fiyatı Gelecek Kârına Göre Cazip / Ucuz' : '🟡 Gelecek Büyümeyi Fiyatlamış'}
               </div>
-              <div style={{ fontSize: 10.5, color: '#94a3b8', marginTop: 2, lineHeight: 1.4 }}>
+              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>
                 {isUndervalued
                   ? `DCF modeline göre hisse %${marginOfSafety} güvenlik marjına sahip. F/K çarpanı (${valPillar.pe || '-'}) şirketin büyüme temposuna göre iskontolu kalmış.`
                   : `Hisse hesaplanan adil değerinin %${Math.abs(marginOfSafety)} üzerinde işlem görüyor. Alım için piyasa düzeltmeleri veya geri çekilmeler beklenebilir.`}
@@ -3070,17 +3070,17 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
 
             {/* 2. Bilanço & Kârlılık */}
-            <div style={{ background: '#0b101d', padding: 10, borderRadius: 6, borderLeft: `3px solid ${isBeneishSafe ? 'var(--emerald)' : 'var(--red)'}` }}>
+            <div style={{ background: 'var(--bg-card-hover, #0b101d)', border: '1px solid var(--border)', padding: 10, borderRadius: 6, borderLeft: `3px solid ${isBeneishSafe ? 'var(--emerald)' : 'var(--red)'}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>2. BİLANÇO & KÂRLILIK GÜCÜ</span>
                 <span className={`nav-badge ${isBeneishSafe ? 'emerald' : 'red'}`} style={{ fontSize: 9, padding: '1px 6px' }}>
                   {isBeneishSafe ? 'Güvenilir' : 'Riskli'}
                 </span>
               </div>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', marginTop: 4 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-bright)', marginTop: 4 }}>
                 {isBeneishSafe ? '🛡️ Tertemiz & Yüksek Kârlı Bilanço' : '⚠️ Bilanço Kalemlerinde Dikkat'}
               </div>
-              <div style={{ fontSize: 10.5, color: '#94a3b8', marginTop: 2, lineHeight: 1.4 }}>
+              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>
                 {isBeneishSafe
                   ? `Özsermaye kârlılığı (%${fund.roe_pct || 25}) çok güçlü. Adli testten (Beneish: ${beneish.m_score || '-2.3'}) geçti; kârı nakitle destekleniyor, borç riski yok.`
                   : `Şirketin muhasebe kârı nakit akışının önünde gidiyor. Bilanço makyajı veya borç yükü yakından takip edilmeli.`}
@@ -3088,21 +3088,21 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
             </div>
 
             {/* 3. Trend & Zamanlama */}
-            <div style={{ background: '#0b101d', padding: 10, borderRadius: 6, borderLeft: `3px solid ${isTrendBullish ? 'var(--cyan)' : 'var(--amber)'}` }}>
+            <div style={{ background: 'var(--bg-card-hover, #0b101d)', border: '1px solid var(--border)', padding: 10, borderRadius: 6, borderLeft: `3px solid ${isTrendBullish ? 'var(--cyan)' : 'var(--amber)'}` }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>3. ZAMANLAMA & TEKNİK TREND</span>
                 <span className={`nav-badge ${isTrendBullish ? 'cyan' : 'gold'}`} style={{ fontSize: 9, padding: '1px 6px' }}>
                   {isTrendBullish ? 'Boğa Trendi' : 'Düzeltme'}
                 </span>
               </div>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', marginTop: 4 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-bright)', marginTop: 4 }}>
                 {isTrendBullish && isRSINormal
                   ? '🚀 Sağlıklı Yükseliş İvmesi Sürüyor'
                   : !isRSINormal && (mom.rsi_14 || 50) >= 68
                   ? '⚡ Kısa Vadede Isınmış (Aşırı Alım)'
                   : '🔵 Taban Arayışı / Konsolidasyon'}
               </div>
-              <div style={{ fontSize: 10.5, color: '#94a3b8', marginTop: 2, lineHeight: 1.4 }}>
+              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.4 }}>
                 {isTrendBullish && isRSINormal
                   ? `200 günlük ortalamasının %${mom.dist_sma200_pct || 12} üzerinde. RSI (${mom.rsi_14 || 56}) şişkin değil; yükseliş trendi sağlıklı.`
                   : !isRSINormal && (mom.rsi_14 || 50) >= 68
@@ -3117,10 +3117,10 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
         <div style={{ display: 'grid', gridTemplateColumns: showRadar ? 'minmax(280px, 330px) 1fr' : '1fr', gap: 14, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
           {/* Kar Tanesi Radar (Simply Wall St Style) */}
           {showRadar ? (
-            <div style={{ background: '#090d16', padding: 14, borderRadius: 8, border: `1px solid ${stockTheme.color}40`, boxShadow: `0 0 16px ${stockTheme.color}15`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div style={{ background: 'var(--bg-card)', padding: 14, borderRadius: 8, border: `1px solid var(--border)`, boxShadow: 'var(--card-shadow)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 12, color: '#e2e8f0' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 12, color: 'var(--text-bright)' }}>
                     <Snowflake size={15} style={{ color: stockTheme.color }} />
                     <span>HİSSE KAR TANESİ RADARI</span>
                   </div>

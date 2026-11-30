@@ -404,14 +404,14 @@ export default function OverviewTab() {
       </div>
 
       {/* 🧬 PORTFÖY DNA RÖNTGENİ & KONSOLİDASYON KARNESİ */}
-      <div className="card" style={{ marginTop: 16, background: '#070a13', border: '1px solid rgba(0, 229, 255, 0.25)', padding: 18 }}>
+      <div className="card" style={{ marginTop: 16, background: 'var(--bg-card)', border: '1px solid var(--border)', padding: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(0,229,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Dna size={20} className="text-cyan" />
             </div>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 13, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-bright)', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span>PORTFÖY DNA RÖNTGENİ & KONSOLİDASYON KARNESİ</span>
                 <span className={`nav-badge ${portfolioDNA.gradeBadge}`} style={{ fontSize: 10, padding: '2px 8px' }}>
                   NOT: {portfolioDNA.grade}
@@ -439,9 +439,9 @@ export default function OverviewTab() {
         {/* 4 Core DNA Pillars */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 14 }}>
           {/* Pillar 1: Ağırlıklı F/K */}
-          <div style={{ background: '#0a0e1a', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, #0a0e1a)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>AĞIRLIKLI F/K (P/E)</div>
-            <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
+            <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-bright, #fff)', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
               {portfolioDNA.weightedPE}x
             </div>
             <div style={{ fontSize: 10, color: portfolioDNA.weightedPE <= 25 ? 'var(--emerald)' : 'var(--amber)', fontWeight: 700 }}>
@@ -450,7 +450,7 @@ export default function OverviewTab() {
           </div>
 
           {/* Pillar 2: Ağırlıklı Büyüme */}
-          <div style={{ background: '#0a0e1a', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, #0a0e1a)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>YILLIK CİRO BÜYÜMESİ (YOY)</div>
             <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--cyan)', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
               +%{portfolioDNA.weightedGrowth}
@@ -461,7 +461,7 @@ export default function OverviewTab() {
           </div>
 
           {/* Pillar 3: Ağırlıklı ROE */}
-          <div style={{ background: '#0a0e1a', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, #0a0e1a)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>ÖZSERMAYE KÂRLILIĞI (ROE)</div>
             <div style={{ fontSize: 20, fontWeight: 900, color: '#34d399', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
               +%{portfolioDNA.weightedROE}
@@ -472,7 +472,7 @@ export default function OverviewTab() {
           </div>
 
           {/* Pillar 4: Kur Kalkanı */}
-          <div style={{ background: '#0a0e1a', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ background: 'var(--bg-card-hover, #0a0e1a)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>KUR KALKANI & LİKİT ZIRH</div>
             <div style={{ fontSize: 20, fontWeight: 900, color: '#fbbf24', fontFamily: 'var(--font-mono)', margin: '4px 0' }}>
               %{portfolioDNA.shieldPct}
@@ -484,7 +484,7 @@ export default function OverviewTab() {
         </div>
 
         {/* Human Language Synthesis */}
-        <div style={{ background: '#090d16', padding: '10px 14px', borderRadius: 6, borderLeft: `3px solid ${portfolioDNA.gradeColor}`, fontSize: 11, color: '#cbd5e1', lineHeight: 1.5 }}>
+        <div style={{ background: 'var(--bg-card-hover, #090d16)', padding: '10px 14px', borderRadius: 6, borderLeft: `3px solid ${portfolioDNA.gradeColor}`, border: '1px solid var(--border)', fontSize: 11, color: 'var(--text-main)', lineHeight: 1.5 }}>
           💡 <strong>Portföy DNA Teşhisi ({portfolioDNA.gradeTitle}):</strong> Hisseleriniz yıllık ortalama <strong>+%{portfolioDNA.weightedGrowth}</strong> hızla büyürken, portföy genelinde <strong>{portfolioDNA.weightedPE}x</strong> F/K gibi dengeli bir çarpan ödenmektedir. Toplam servetinizin <strong>%{portfolioDNA.shieldPct}</strong>'si Gram Altın, PPF ve Serbest Nakit ile devalüasyon şoklarına karşı zırhlanmıştır.
         </div>
       </div>
@@ -756,12 +756,12 @@ export default function OverviewTab() {
 
       {/* 📄 HAFTALIK BÜLTEN & PDF RAPORU MODAL */}
       {showReportModal && (
-        <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ background: '#0a0d14', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 10, width: '100%', maxWidth: 760, maxHeight: '92vh', overflowY: 'auto', padding: 24, boxShadow: '0 20px 50px rgba(0,0,0,0.8)' }}>
+        <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, width: '100%', maxWidth: 760, maxHeight: '92vh', overflowY: 'auto', padding: 24, boxShadow: 'var(--card-shadow)' }}>
             {/* Header with Print & Close */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 14, marginBottom: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: 14, marginBottom: 16 }}>
               <div>
-                <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-bright)', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span>📊 HAFTALIK PORTFÖY BÜLTENİ & YATIRIM RAPORU</span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -780,7 +780,7 @@ export default function OverviewTab() {
                 <button
                   type="button"
                   onClick={() => setShowReportModal(false)}
-                  style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontSize: 12 }}
+                  style={{ background: 'var(--bg-card-hover)', color: 'var(--text-main)', border: '1px solid var(--border)', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontSize: 12 }}
                 >
                   <X size={14} />
                 </button>
@@ -788,15 +788,15 @@ export default function OverviewTab() {
             </div>
 
             {/* Printable Content Body */}
-            <div className="printable-report" style={{ color: '#e2e8f0' }}>
+            <div className="printable-report" style={{ color: 'var(--text-main)' }}>
               {/* Top 3 KPI Grid */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 16 }}>
-                <div style={{ background: '#0f172a', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ background: 'var(--bg-card-hover, #0f172a)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>NET PORTFÖY DEĞERİ</div>
-                  <div style={{ fontSize: 18, fontWeight: 900, fontFamily: 'var(--font-mono)', color: '#fff' }}>{sym}{fmt(totalVal)}</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, fontFamily: 'var(--font-mono)', color: 'var(--text-bright)' }}>{sym}{fmt(totalVal)}</div>
                   <div style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>{altCur === 'USD' ? '$' : '₺'}{fmt(altVal)} {altCur}</div>
                 </div>
-                <div style={{ background: '#0f172a', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ background: 'var(--bg-card-hover, #0f172a)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>KONSOLİDE NET KÂR</div>
                   <div style={{ fontSize: 18, fontWeight: 900, fontFamily: 'var(--font-mono)', color: consProfit >= 0 ? 'var(--emerald)' : 'var(--red)' }}>
                     {consProfit >= 0 ? '+' : ''}{sym}{fmt(consProfit)}
@@ -805,7 +805,7 @@ export default function OverviewTab() {
                     Maliyet Getirisi: %{fmt(consReturnPct, 1)}
                   </div>
                 </div>
-                <div style={{ background: '#0f172a', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ background: 'var(--bg-card-hover, #0f172a)', padding: 12, borderRadius: 6, border: '1px solid var(--border)' }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>PORTFÖY NOTU & DNA</div>
                   <div style={{ fontSize: 18, fontWeight: 900, color: portfolioDNA.gradeColor }}>
                     {portfolioDNA.grade} ({portfolioDNA.gradeTitle.split(' ')[0]})
@@ -818,21 +818,21 @@ export default function OverviewTab() {
 
               {/* Asset Allocation Breakdown */}
               <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-bright)', textTransform: 'uppercase', marginBottom: 6 }}>
                   Varlık Sınıfı Dağılımı
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, fontSize: 11 }}>
-                  <div style={{ background: '#070a13', padding: 8, borderRadius: 4 }}>🇹🇷 BIST Hisseleri: <strong>%{bistPct.toFixed(1)}</strong> ({sym}{fmtInt(bistVal)})</div>
-                  <div style={{ background: '#070a13', padding: 8, borderRadius: 4 }}>🇺🇸 ABD Hisseleri: <strong>%{usPct.toFixed(1)}</strong> ({sym}{fmtInt(usVal)})</div>
-                  <div style={{ background: '#070a13', padding: 8, borderRadius: 4 }}>🟡 Gram Altın: <strong>%{goldPct.toFixed(1)}</strong> ({sym}{fmtInt(goldVal)})</div>
-                  <div style={{ background: '#070a13', padding: 8, borderRadius: 4 }}>🟢 PPF / Likit: <strong>%{ppfPct.toFixed(1)}</strong> ({sym}{fmtInt(ppfVal)})</div>
-                  <div style={{ background: '#070a13', padding: 8, borderRadius: 4 }}>🟣 ETF & Fonlar: <strong>%{etfPct.toFixed(1)}</strong> ({sym}{fmtInt(etfVal)})</div>
-                  <div style={{ background: '#070a13', padding: 8, borderRadius: 4 }}>🟠 Kripto: <strong>%{kriptoPct.toFixed(1)}</strong> ({sym}{fmtInt(kriptoVal)})</div>
+                  <div style={{ background: 'var(--bg-card-hover, #070a13)', border: '1px solid var(--border)', padding: 8, borderRadius: 4 }}>🇹🇷 BIST Hisseleri: <strong>%{bistPct.toFixed(1)}</strong> ({sym}{fmtInt(bistVal)})</div>
+                  <div style={{ background: 'var(--bg-card-hover, #070a13)', border: '1px solid var(--border)', padding: 8, borderRadius: 4 }}>🇺🇸 ABD Hisseleri: <strong>%{usPct.toFixed(1)}</strong> ({sym}{fmtInt(usVal)})</div>
+                  <div style={{ background: 'var(--bg-card-hover, #070a13)', border: '1px solid var(--border)', padding: 8, borderRadius: 4 }}>🟡 Gram Altın: <strong>%{goldPct.toFixed(1)}</strong> ({sym}{fmtInt(goldVal)})</div>
+                  <div style={{ background: 'var(--bg-card-hover, #070a13)', border: '1px solid var(--border)', padding: 8, borderRadius: 4 }}>🟢 PPF / Likit: <strong>%{ppfPct.toFixed(1)}</strong> ({sym}{fmtInt(ppfVal)})</div>
+                  <div style={{ background: 'var(--bg-card-hover, #070a13)', border: '1px solid var(--border)', padding: 8, borderRadius: 4 }}>🟣 ETF & Fonlar: <strong>%{etfPct.toFixed(1)}</strong> ({sym}{fmtInt(etfVal)})</div>
+                  <div style={{ background: 'var(--bg-card-hover, #070a13)', border: '1px solid var(--border)', padding: 8, borderRadius: 4 }}>🟠 Kripto: <strong>%{kriptoPct.toFixed(1)}</strong> ({sym}{fmtInt(kriptoVal)})</div>
                 </div>
               </div>
 
               {/* DNA Scorecard */}
-              <div style={{ background: '#070a13', padding: 12, borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)', marginBottom: 16, fontSize: 11, lineHeight: 1.5 }}>
+              <div style={{ background: 'var(--bg-card-hover, #070a13)', padding: 12, borderRadius: 6, border: '1px solid var(--border)', marginBottom: 16, fontSize: 11, lineHeight: 1.5 }}>
                 <div style={{ fontWeight: 800, color: 'var(--cyan)', marginBottom: 4 }}>🧬 Portföy DNA Röntgeni:</div>
                 Hisselerinizin ağırlıklı F/K çarpanı <strong>{portfolioDNA.weightedPE}x</strong>, ortalama yıllık satış büyümesi <strong>+%{portfolioDNA.weightedGrowth}</strong> ve özsermaye kârlılığı <strong>+%{portfolioDNA.weightedROE}</strong> seviyesindedir. Toplam varlıklarınızın <strong>%{portfolioDNA.shieldPct}</strong>'si Kur Kalkanı ile devalüasyona karşı korunmaktadır.
               </div>
