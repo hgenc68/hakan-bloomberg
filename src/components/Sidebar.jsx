@@ -53,7 +53,7 @@ export default function Sidebar({ collapsed, onToggle }) {
       style={{
         width: collapsed ? 64 : 224,
         minWidth: collapsed ? 64 : 224,
-        background: '#070a13',
+        background: 'var(--bg-sidebar, #070a13)',
         borderRight: '1px solid var(--border)',
         display: 'flex',
         flexDirection: 'column',
@@ -70,12 +70,12 @@ export default function Sidebar({ collapsed, onToggle }) {
           alignItems: 'center',
           justifyContent: collapsed ? 'center' : 'space-between',
           padding: collapsed ? '12px 0' : '14px 16px',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.06)'
+          borderBottom: '1px solid var(--border)'
         }}>
           {!collapsed && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
               <Briefcase size={15} style={{ color: 'var(--cyan)' }} />
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#f8fafc', letterSpacing: '0.05em' }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-bright, #f8fafc)', letterSpacing: '0.05em' }}>
                 PORTFÖY YÖNETİMİ
               </span>
             </div>
@@ -128,7 +128,7 @@ export default function Sidebar({ collapsed, onToggle }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Icon size={16} style={{ color: isActive ? 'var(--cyan)' : 'inherit', flexShrink: 0 }} />
                   {!collapsed && (
-                    <span style={{ fontSize: 12, fontWeight: isActive ? 700 : 600, color: isActive ? '#fff' : 'inherit' }}>
+                    <span style={{ fontSize: 12, fontWeight: isActive ? 700 : 600, color: isActive ? 'var(--cyan)' : 'var(--text-main)' }}>
                       {tab.label}
                     </span>
                   )}
@@ -150,8 +150,8 @@ export default function Sidebar({ collapsed, onToggle }) {
         <div style={{ 
           margin: 10, 
           padding: '10px 12px', 
-          background: 'rgba(255, 255, 255, 0.02)', 
-          border: '1px solid rgba(255, 255, 255, 0.06)', 
+          background: 'var(--bg-card-hover, rgba(255, 255, 255, 0.02))', 
+          border: '1px solid var(--border)', 
           borderRadius: 6 
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
@@ -168,15 +168,15 @@ export default function Sidebar({ collapsed, onToggle }) {
             </strong>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1px dashed rgba(255,255,255,0.08)', paddingTop: 4 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1px dashed var(--border)', paddingTop: 4 }}>
             <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>Kullanılabilir Nakit</span>
-            <strong className="mono" style={{ fontSize: 10.5, color: '#e2e8f0' }}>
+            <strong className="mono" style={{ fontSize: 10.5, color: 'var(--text-bright, #e2e8f0)' }}>
               {sym}{fmt(buyingPower)}
             </strong>
           </div>
         </div>
       ) : (
-        <div style={{ textAlign: 'center', padding: '12px 0', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ textAlign: 'center', padding: '12px 0', borderTop: '1px solid var(--border)' }}>
           <Wallet size={16} className="text-cyan" style={{ margin: '0 auto', display: 'block' }} title={`Portföy: ${sym}${fmt(totalVal)}`} />
         </div>
       )}

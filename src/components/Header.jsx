@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { RefreshCw, CloudCheck, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
+import { RefreshCw, CloudCheck, TrendingUp, TrendingDown, DollarSign, Sun, Moon } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -10,6 +10,8 @@ export default function Header() {
     fetchMarketData,
     currentCurrency,
     setCurrentCurrency,
+    theme,
+    setTheme,
     lastMarketUpdate,
     portfolioSummary,
     gramGoldPrice
@@ -85,6 +87,30 @@ export default function Header() {
               onClick={() => setCurrentCurrency('usd')}
             >
               $ USD
+            </button>
+          </div>
+
+          {/* Theme Toggle: Koyfin / TV Light vs Obsidian Dark */}
+          <div className="btn-group theme-toggle-group">
+            <button
+              type="button"
+              className={`btn-toggle ${theme === 'light' ? 'active' : ''}`}
+              onClick={() => setTheme('light')}
+              title="Açık Tema (Koyfin / TradingView)"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <Sun size={12} />
+              <span>AÇIK</span>
+            </button>
+            <button
+              type="button"
+              className={`btn-toggle ${theme === 'dark' ? 'active' : ''}`}
+              onClick={() => setTheme('dark')}
+              title="Koyu Tema (Obsidian)"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <Moon size={12} />
+              <span>KOYU</span>
             </button>
           </div>
 

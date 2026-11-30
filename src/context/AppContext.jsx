@@ -324,6 +324,32 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   const [currentCurrency, setCurrentCurrency] = useState('try'); // 'try' or 'usd'
+
+  // Theme state: 'dark' (default Obsidian) or 'light' (Koyfin / TradingView)
+  const [theme, setThemeState] = useState(() => {
+    try {
+      return localStorage.getItem('bloomberg_theme') || 'dark';
+    } catch (e) {
+      return 'dark';
+    }
+  });
+
+  const setTheme = useCallback((val) => {
+    setThemeState(val);
+    try {
+      localStorage.setItem('bloomberg_theme', val);
+    } catch (e) {}
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', val);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+  }, [theme]);
+
   const [toast, setToast] = useState(null);
 
   const showToast = useCallback((message, icon = 'ℹ️', duration = 3500) => {
@@ -1521,6 +1547,8 @@ export const AppProvider = ({ children }) => {
     setModelPortfolioSelectedMarket,
     currentCurrency,
     setCurrentCurrency,
+    theme,
+    setTheme,
     toast,
     showToast,
     portfolioSummary,

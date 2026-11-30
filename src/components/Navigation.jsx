@@ -28,11 +28,11 @@ export default function Navigation() {
   ];
 
   return (
-    <nav className="terminal-nav" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 12px', background: '#080c16', borderBottom: '1px solid var(--border)', flexWrap: 'nowrap', gap: 6, overflowX: 'auto' }}>
+    <nav className="terminal-nav" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 12px', background: 'var(--bg-subnav, #080c16)', borderBottom: '1px solid var(--border)', flexWrap: 'nowrap', gap: 6, overflowX: 'auto' }}>
       {/* Left indicator */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <Compass size={14} style={{ color: 'var(--cyan)' }} />
-        <span style={{ fontSize: 10, fontWeight: 800, color: '#94a3b8', letterSpacing: '0.06em' }}>
+        <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted, #94a3b8)', letterSpacing: '0.06em' }}>
           RADAR
         </span>
       </div>
