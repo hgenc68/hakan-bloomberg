@@ -91,7 +91,15 @@ const TICKER_MAP = {
   'XU100': 'XU100.IS',
   'BIST100': 'XU100.IS',
   'XU030': 'XU030.IS',
-  'BIST30': 'XU030.IS'
+  'BIST30': 'XU030.IS',
+  'N225': '^N225',
+  'NIKKEI': '^N225',
+  'KS11': '^KS11',
+  'KOSPI': '^KS11',
+  'HSI': '^HSI',
+  'HANGSENG': '^HSI',
+  'TWII': '^TWII',
+  'TAIEX': '^TWII'
 };
 
 // Known crypto tickers to ensure classification consistency
@@ -452,6 +460,8 @@ export const AppProvider = ({ children }) => {
       const symbolsToFetch = new Set([
         'USDTRY=X', 'GC=F', '^GSPC', 'XU100.IS', 'XU030.IS', '^IXIC', '^DJI', '^RUT', 'BTC-USD', 'ETH-USD',
         'SPY', 'QQQ', 'DIA', 'IWM', 'MDY', 'IJR', '^TNX', '^VIX', 'BZ=F',
+        // Far East / Asia Semiconductor & Liquidity Indices
+        '^N225', '^KS11', '^HSI', '^TWII',
         'DX-Y.NYB', 'SI=F', 'CL=F', '2YY=F',
         // Macro Capital Flow & Liquidity Radar Assets
         'TLT', 'HYG', 'LQD', 'HG=F', 'BIL', 'EEM',

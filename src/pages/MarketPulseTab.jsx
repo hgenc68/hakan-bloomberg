@@ -880,19 +880,26 @@ export default function MarketPulseTab({ onSelectStock }) {
 
   // Equities return matrix (Uses dynamic 1Y daily candle calculations from Yahoo Finance)
   const defaultEquities = [
-    { name: 'S&P 500', symbol: 'SPY', price: marketQuotes['SPY']?.price || 762.63, today: marketQuotes['SPY']?.changePct || -0.20, d5: -0.67, m1: -0.58, ytd: 11.63, y1: 14.09 },
-    { name: 'Nasdaq 100', symbol: 'QQQ', price: marketQuotes['QQQ']?.price || 739.77, today: marketQuotes['QQQ']?.changePct || 0.25, d5: -0.19, m1: 3.21, ytd: 20.66, y1: 22.63 },
-    { name: 'Dow Jones', symbol: 'DIA', price: marketQuotes['DIA']?.price || 508.55, today: marketQuotes['DIA']?.changePct || -0.84, d5: -1.12, m1: -4.33, ytd: 5.15, y1: 9.54 },
-    { name: 'BIST 100', symbol: 'XU100.IS', price: marketQuotes['XU100.IS']?.price || 10996.25, today: marketQuotes['XU100.IS']?.changePct || 2.36, d5: 1.25, m1: -1.51, ytd: -6.03, y1: 0.46 },
-    { name: 'BIST 100 ($ USD)', symbol: 'XU100/USD', price: (marketQuotes['XU100.IS']?.price && usdtry) ? Number((marketQuotes['XU100.IS'].price / usdtry).toFixed(2)) : 216.54, today: 2.23, d5: -1.69, m1: -3.42, ytd: -19.03, y1: -16.03, isUsdTerms: true },
-    { name: 'Altın (Ons)', symbol: 'GC=F', price: marketQuotes['GC=F']?.price || 4198.10, today: marketQuotes['GC=F']?.changePct || 0.38, d5: 0.85, m1: 3.40, ytd: 28.50, y1: 36.20 },
-    { name: 'Brent Petrol', symbol: 'BZ=F', price: marketQuotes['BZ=F']?.price || 74.20, today: marketQuotes['BZ=F']?.changePct || -0.65, d5: -1.80, m1: -3.10, ytd: -2.40, y1: -5.10 },
-    { name: 'ABD 10Y Tahvil', symbol: '^TNX', price: marketQuotes['^TNX']?.price || 4.15, today: marketQuotes['^TNX']?.changePct || -0.40, d5: 0.12, m1: -0.85, ytd: -1.20, y1: -2.50 },
-    { name: 'Dolar / TL', symbol: 'USDTRY=X', price: usdtry || 50.78, today: marketQuotes['USDTRY=X']?.changePct || 0.12, d5: 0.45, m1: 1.85, ytd: 18.40, y1: 32.10 }
+    { name: 'S&P 500', symbol: 'SPY', group: 'core', price: marketQuotes['SPY']?.price || 762.63, today: marketQuotes['SPY']?.changePct || -0.20, d5: -0.67, m1: -0.58, ytd: 11.63, y1: 14.09 },
+    { name: 'Nasdaq 100', symbol: 'QQQ', group: 'core', price: marketQuotes['QQQ']?.price || 739.77, today: marketQuotes['QQQ']?.changePct || 0.25, d5: -0.19, m1: 3.21, ytd: 20.66, y1: 22.63 },
+    { name: 'Dow Jones', symbol: 'DIA', group: 'core', price: marketQuotes['DIA']?.price || 508.55, today: marketQuotes['DIA']?.changePct || -0.84, d5: -1.12, m1: -4.33, ytd: 5.15, y1: 9.54 },
+    { name: 'BIST 100', symbol: 'XU100.IS', group: 'core', price: marketQuotes['XU100.IS']?.price || 11059.00, today: marketQuotes['XU100.IS']?.changePct || 1.15, d5: 1.25, m1: -1.51, ytd: -6.03, y1: 0.46 },
+    { name: 'BIST 100 ($ USD)', symbol: 'XU100/USD', group: 'core', price: (marketQuotes['XU100.IS']?.price && usdtry) ? Number((marketQuotes['XU100.IS'].price / usdtry).toFixed(2)) : 217.50, today: 1.05, d5: -1.69, m1: -3.42, ytd: -19.03, y1: -16.03, isUsdTerms: true },
+    { name: 'Nikkei 225', symbol: '^N225', group: 'asia', flag: '🇯🇵', tag: 'Likidite / Yen', price: marketQuotes['^N225']?.price || 50120.00, today: marketQuotes['^N225']?.changePct ?? 0.65, d5: 1.40, m1: 2.15, ytd: 14.80, y1: 18.20 },
+    { name: 'KOSPI', symbol: '^KS11', group: 'asia', flag: '🇰🇷', tag: 'HBM / Bellek', price: marketQuotes['^KS11']?.price || 2685.40, today: marketQuotes['^KS11']?.changePct ?? 0.92, d5: 1.85, m1: 3.10, ytd: 9.40, y1: 11.60 },
+    { name: 'Hang Seng', symbol: '^HSI', group: 'asia', flag: '🇭🇰', tag: 'Çin & EM', price: marketQuotes['^HSI']?.price || 21450.00, today: marketQuotes['^HSI']?.changePct ?? 0.45, d5: 0.80, m1: -1.20, ytd: 12.10, y1: 15.40 },
+    { name: 'TAIEX', symbol: '^TWII', group: 'asia', flag: '🇹🇼', tag: 'TSMC / Çip', price: marketQuotes['^TWII']?.price || 24180.00, today: marketQuotes['^TWII']?.changePct ?? 1.18, d5: 2.30, m1: 4.05, ytd: 19.60, y1: 24.10 },
+    { name: 'Altın (Ons)', symbol: 'GC=F', group: 'macro', price: marketQuotes['GC=F']?.price || 4198.10, today: marketQuotes['GC=F']?.changePct || 0.38, d5: 0.85, m1: 3.40, ytd: 28.50, y1: 36.20 },
+    { name: 'Brent Petrol', symbol: 'BZ=F', group: 'macro', price: marketQuotes['BZ=F']?.price || 74.20, today: marketQuotes['BZ=F']?.changePct || -0.65, d5: -1.80, m1: -3.10, ytd: -2.40, y1: -5.10 },
+    { name: 'ABD 10Y Tahvil', symbol: '^TNX', group: 'macro', price: marketQuotes['^TNX']?.price || 4.15, today: marketQuotes['^TNX']?.changePct || -0.40, d5: 0.12, m1: -0.85, ytd: -1.20, y1: -2.50 },
+    { name: 'Dolar / TL', symbol: 'USDTRY=X', group: 'macro', price: usdtry || 50.78, today: marketQuotes['USDTRY=X']?.changePct || 0.12, d5: 0.45, m1: 1.85, ytd: 18.40, y1: 32.10 }
   ];
+
+  const defaultEquityMeta = Object.fromEntries(defaultEquities.map(e => [e.symbol, e]));
 
   const equities = liveEquities && liveEquities.length > 0
     ? liveEquities.map(item => {
+        const meta = defaultEquityMeta[item.symbol] || {};
         if (item.symbol === 'XU100/USD' || item.isUsdTerms) {
           const qBist = marketQuotes['XU100.IS'] || marketQuotes['XU100'];
           const qUsd = marketQuotes['USDTRY=X'] || marketQuotes['USDTRY'];
@@ -904,7 +911,9 @@ export default function MarketPulseTab({ onSelectStock }) {
             liveToday = Number((((1 + rb) / (1 + ru) - 1) * 100).toFixed(2));
           }
           return {
+            ...meta,
             ...item,
+            group: item.group || 'core',
             price: livePrice,
             today: liveToday,
             isUsdTerms: true
@@ -912,7 +921,11 @@ export default function MarketPulseTab({ onSelectStock }) {
         }
         const q = marketQuotes[item.symbol];
         return {
+          ...meta,
           ...item,
+          group: item.group || meta.group || 'core',
+          flag: item.flag || meta.flag || null,
+          tag: item.tag || meta.tag || null,
           price: q?.price || item.price,
           today: q?.changePct != null ? q.changePct : item.today
         };
@@ -1228,10 +1241,10 @@ export default function MarketPulseTab({ onSelectStock }) {
           
           {/* Equities Return Matrix Card */}
           <div className="card" style={{ padding: 16, background: 'var(--bg-card)', border: '1px solid var(--border)', flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontWeight: 800, fontSize: 13, color: '#e2e8f0', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span>🏛️</span>
-                <span>U.S. & BIST EQUITIES DÖNEMSEL PERFORMANS MATRİSİ</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-bright)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span>🌐</span>
+                <span>KÜRESEL, UZAK DOĞU & BIST DÖNEMSEL PERFORMANS MATRİSİ</span>
                 {liveEquities && liveEquities.length > 0 && (
                   <span className="nav-badge emerald" style={{ fontSize: 9, padding: '2px 6px' }}>
                     CANLI (1Y MUM HESAPLI)
@@ -1247,66 +1260,95 @@ export default function MarketPulseTab({ onSelectStock }) {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border)', color: 'var(--text-muted)', textAlign: 'left' }}>
-                    <th style={{ padding: '8px 10px' }}>Varlık Adı</th>
-                    <th style={{ padding: '8px 10px' }}>Sembol</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Son Fiyat</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Bugün (%)</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>5 Gün (%)</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>1 Ay (%)</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>YTD (%)</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>1 Yıl (%)</th>
+                    <th style={{ padding: '7px 10px' }}>Varlık Adı</th>
+                    <th style={{ padding: '7px 10px' }}>Sembol</th>
+                    <th style={{ padding: '7px 10px', textAlign: 'right' }}>Son Fiyat</th>
+                    <th style={{ padding: '7px 10px', textAlign: 'right' }}>Bugün (%)</th>
+                    <th style={{ padding: '7px 10px', textAlign: 'right' }}>5 Gün (%)</th>
+                    <th style={{ padding: '7px 10px', textAlign: 'right' }}>1 Ay (%)</th>
+                    <th style={{ padding: '7px 10px', textAlign: 'right' }}>YTD (%)</th>
+                    <th style={{ padding: '7px 10px', textAlign: 'right' }}>1 Yıl (%)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {equities.map((eq, i) => {
                     const isPositive = (n) => n >= 0;
                     const isUsdTerms = eq.isUsdTerms || eq.symbol === 'XU100/USD';
+                    const isAsia = eq.group === 'asia';
+                    const prevGroup = i > 0 ? equities[i - 1].group : null;
+                    const showAsiaDivider = isAsia && prevGroup !== 'asia';
+                    const showMacroDivider = eq.group === 'macro' && prevGroup !== 'macro';
+
                     return (
-                      <tr 
-                        key={eq.symbol} 
-                        style={{ 
-                          borderBottom: '1px solid rgba(255,255,255,0.04)', 
-                          background: isUsdTerms 
-                            ? 'rgba(56, 189, 248, 0.05)' 
-                            : (i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.015)') 
-                        }}
-                      >
-                        <td style={{ padding: '9px 10px', fontWeight: 700, color: isUsdTerms ? '#38bdf8' : '#fff' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span>{eq.name}</span>
-                            {isUsdTerms && (
-                              <span 
-                                className="nav-badge cyan" 
-                                style={{ fontSize: 8.5, padding: '1px 5px', fontWeight: 800 }}
-                                title="BIST 100 Endeksinin Dolar Kuru (USD/TRY) Arındırılmış Reel Getirisi"
-                              >
-                                💵 DOLAR BAZLI
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td style={{ padding: '9px 10px', fontFamily: 'var(--font-mono)', color: isUsdTerms ? '#38bdf8' : 'var(--cyan)' }}>
-                          {eq.symbol}
-                        </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: isUsdTerms ? '#38bdf8' : 'inherit' }}>
-                          {isUsdTerms ? '$' : ''}{eq.price ? eq.price.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--'}
-                        </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 800, color: isPositive(eq.today) ? 'var(--emerald)' : 'var(--red)' }}>
-                          {isPositive(eq.today) ? '+' : ''}{Number(eq.today).toFixed(2)}%
-                        </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: isPositive(eq.d5) ? 'var(--emerald)' : 'var(--red)' }}>
-                          {isPositive(eq.d5) ? '+' : ''}{Number(eq.d5).toFixed(2)}%
-                        </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: isPositive(eq.m1) ? 'var(--emerald)' : 'var(--red)' }}>
-                          {isPositive(eq.m1) ? '+' : ''}{Number(eq.m1).toFixed(2)}%
-                        </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: isPositive(eq.ytd) ? 'var(--emerald)' : 'var(--red)' }}>
-                          {isPositive(eq.ytd) ? '+' : ''}{Number(eq.ytd).toFixed(2)}%
-                        </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: isPositive(eq.y1) ? 'var(--emerald)' : 'var(--red)' }}>
-                          {isPositive(eq.y1) ? '+' : ''}{Number(eq.y1).toFixed(2)}%
-                        </td>
-                      </tr>
+                      <React.Fragment key={eq.symbol}>
+                        {showAsiaDivider && (
+                          <tr style={{ background: 'rgba(245, 158, 11, 0.08)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                            <td colSpan={8} style={{ padding: '5px 10px', fontSize: 9.5, fontWeight: 800, color: 'var(--gold)', letterSpacing: '0.5px' }}>
+                              🌏 UZAK DOĞU & ÇİP ZİNCİRİ (ASYA ÖNCÜ GÖSTERGELERİ)
+                            </td>
+                          </tr>
+                        )}
+                        {showMacroDivider && (
+                          <tr style={{ background: 'var(--bg-card-hover)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                            <td colSpan={8} style={{ padding: '5px 10px', fontSize: 9.5, fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.5px' }}>
+                              🛢️ EMTİA, TAHVİL & DÖVİZ
+                            </td>
+                          </tr>
+                        )}
+                        <tr 
+                          style={{ 
+                            borderBottom: '1px solid var(--border)', 
+                            background: isUsdTerms 
+                              ? 'rgba(56, 189, 248, 0.06)' 
+                              : (isAsia ? 'rgba(245, 158, 11, 0.025)' : (i % 2 === 0 ? 'transparent' : 'var(--bg-card-hover)')) 
+                          }}
+                        >
+                          <td style={{ padding: '8px 10px', fontWeight: 700, color: isUsdTerms ? 'var(--cyan)' : 'var(--text-bright)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              {eq.flag && <span style={{ fontSize: 12 }}>{eq.flag}</span>}
+                              <span>{eq.name}</span>
+                              {isUsdTerms && (
+                                <span 
+                                  className="nav-badge cyan" 
+                                  style={{ fontSize: 8.5, padding: '1px 5px', fontWeight: 800 }}
+                                  title="BIST 100 Endeksinin Dolar Kuru (USD/TRY) Arındırılmış Reel Getirisi"
+                                >
+                                  💵 DOLAR BAZLI
+                                </span>
+                              )}
+                              {isAsia && eq.tag && (
+                                <span 
+                                  className="nav-badge gold" 
+                                  style={{ fontSize: 8.5, padding: '1px 5px', fontWeight: 700 }}
+                                >
+                                  {eq.tag}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td style={{ padding: '8px 10px', fontFamily: 'var(--font-mono)', color: isAsia ? 'var(--gold)' : 'var(--cyan)' }}>
+                            {eq.symbol}
+                          </td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: isUsdTerms ? 'var(--cyan)' : 'var(--text-bright)' }}>
+                            {isUsdTerms ? '$' : ''}{eq.price ? eq.price.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--'}
+                          </td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 800, color: isPositive(eq.today) ? 'var(--emerald)' : 'var(--red)' }}>
+                            {isPositive(eq.today) ? '+' : ''}{Number(eq.today).toFixed(2)}%
+                          </td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: isPositive(eq.d5) ? 'var(--emerald)' : 'var(--red)' }}>
+                            {isPositive(eq.d5) ? '+' : ''}{Number(eq.d5).toFixed(2)}%
+                          </td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: isPositive(eq.m1) ? 'var(--emerald)' : 'var(--red)' }}>
+                            {isPositive(eq.m1) ? '+' : ''}{Number(eq.m1).toFixed(2)}%
+                          </td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: isPositive(eq.ytd) ? 'var(--emerald)' : 'var(--red)' }}>
+                            {isPositive(eq.ytd) ? '+' : ''}{Number(eq.ytd).toFixed(2)}%
+                          </td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: isPositive(eq.y1) ? 'var(--emerald)' : 'var(--red)' }}>
+                            {isPositive(eq.y1) ? '+' : ''}{Number(eq.y1).toFixed(2)}%
+                          </td>
+                        </tr>
+                      </React.Fragment>
                     );
                   })}
                 </tbody>

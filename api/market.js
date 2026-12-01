@@ -994,15 +994,19 @@ async function fetchTruflationData() {
 
 async function fetchEquitiesMatrix() {
   const syms = [
-    { name: 'S&P 500', symbol: 'SPY' },
-    { name: 'Nasdaq 100', symbol: 'QQQ' },
-    { name: 'Dow Jones', symbol: 'DIA' },
-    { name: 'BIST 100', symbol: 'XU100.IS' },
-    { name: 'BIST 100 ($ USD)', symbol: 'XU100/USD', isSynthetic: true },
-    { name: 'Altın (Ons)', symbol: 'GC=F' },
-    { name: 'Brent Petrol', symbol: 'BZ=F' },
-    { name: 'ABD 10Y Tahvil', symbol: '^TNX' },
-    { name: 'Dolar / TL', symbol: 'USDTRY=X' }
+    { name: 'S&P 500', symbol: 'SPY', group: 'core' },
+    { name: 'Nasdaq 100', symbol: 'QQQ', group: 'core' },
+    { name: 'Dow Jones', symbol: 'DIA', group: 'core' },
+    { name: 'BIST 100', symbol: 'XU100.IS', group: 'core' },
+    { name: 'BIST 100 ($ USD)', symbol: 'XU100/USD', isSynthetic: true, group: 'core' },
+    { name: 'Nikkei 225', symbol: '^N225', group: 'asia', flag: '🇯🇵', tag: 'Likidite / Yen' },
+    { name: 'KOSPI', symbol: '^KS11', group: 'asia', flag: '🇰🇷', tag: 'HBM / Bellek' },
+    { name: 'Hang Seng', symbol: '^HSI', group: 'asia', flag: '🇭🇰', tag: 'Çin & EM' },
+    { name: 'TAIEX', symbol: '^TWII', group: 'asia', flag: '🇹🇼', tag: 'TSMC / Çip' },
+    { name: 'Altın (Ons)', symbol: 'GC=F', group: 'macro' },
+    { name: 'Brent Petrol', symbol: 'BZ=F', group: 'macro' },
+    { name: 'ABD 10Y Tahvil', symbol: '^TNX', group: 'macro' },
+    { name: 'Dolar / TL', symbol: 'USDTRY=X', group: 'macro' }
   ];
 
   const results = [];
@@ -1016,7 +1020,15 @@ async function fetchEquitiesMatrix() {
       const j = await resp.json();
       const meta = j?.chart?.result?.[0]?.meta;
       const timestamps = j?.chart?.result?.[0]?.timestamp || [];
-      const closes = (j?.chart?.result?.[0]?.indicators?.quote?.[0]?.close || []).filter(c => typeof c === 'number' && !isNaN(c));
+      const rawCloses = j?.chart?.result?.[0]?.indicators?.quote?.[0]?.close || [];
+      const validPairs = [];
+      for (let i = 0; i < timestamps.length; i++) {
+        const c = rawCloses[i];
+        if (typeof c === 'number' && !isNaN(c) && c > 0) {
+          validPairs.push({ time: timestamps[i], close: c });
+        }
+      }
+      const closes = validPairs.map(p => p.close);
       const len = closes.length;
       if (len === 0) return;
 
@@ -1028,16 +1040,16 @@ async function fetchEquitiesMatrix() {
       };
 
       const cur = meta?.regularMarketPrice || closes[len - 1];
-      const prev = meta?.previousClose || (len > 1 ? closes[len - 2] : cur);
+      const prev = meta?.previousClose || meta?.chartPreviousClose || (len > 1 ? closes[len - 2] : cur);
       const d5 = len > 5 ? closes[len - 6] : closes[0];
       const m1 = len > 21 ? closes[len - 22] : closes[0];
       const y1 = closes[0];
 
       const curYear = new Date().getFullYear();
       let ytdClose = closes[0];
-      for (let i = 0; i < timestamps.length; i++) {
-        if (new Date(timestamps[i] * 1000).getFullYear() === curYear) {
-          ytdClose = closes[i];
+      for (let i = 0; i < validPairs.length; i++) {
+        if (new Date(validPairs[i].time * 1000).getFullYear() === curYear) {
+          ytdClose = validPairs[i].close;
           break;
         }
       }
@@ -1048,6 +1060,9 @@ async function fetchEquitiesMatrix() {
       results.push({
         name: item.name,
         symbol: item.symbol,
+        group: item.group,
+        flag: item.flag || null,
+        tag: item.tag || null,
         price: Number(cur.toFixed(2)),
         today: todayPct,
         d5: calcPct(d5),
@@ -1132,6 +1147,7 @@ async function fetchEquitiesMatrix() {
       results.push({
         name: 'BIST 100 ($ USD)',
         symbol: 'XU100/USD',
+        group: 'core',
         price: Number(curRatio.toFixed(2)),
         today: todayPct,
         d5: calcRatioPct(d5Ratio),
