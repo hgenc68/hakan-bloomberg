@@ -54,6 +54,9 @@ import {
   UpdatePpfModal,
   UpdateCashModal
 } from './components/Modals';
+import AlertsCenterModal from './components/AlertsCenterModal';
+import PositionSizerModal from './components/PositionSizerModal';
+import ThesisJournalModal from './components/ThesisJournalModal';
 
 function MainTerminal() {
   const { activeTab, setActiveTab, setLastNavigatedFrom, loading, toast } = useApp();
@@ -98,6 +101,9 @@ function MainTerminal() {
   const [showAddGoldModal, setShowAddGoldModal] = useState(false);
   const [showPpfModal, setShowPpfModal] = useState(false);
   const [showCashModal, setShowCashModal] = useState(false);
+  const [showAlertsModal, setShowAlertsModal] = useState(false);
+  const [showSizerModal, setShowSizerModal] = useState(false);
+  const [selectedThesisHolding, setSelectedThesisHolding] = useState(null);
 
   // Selected stock for SingleStockTab
   const [selectedStockTicker, setSelectedStockTicker] = useState('NVDA');
@@ -122,7 +128,10 @@ function MainTerminal() {
       )}
 
       {/* Header with Ticker Tape */}
-      <Header />
+      <Header
+        onOpenAlertsModal={(ticker) => setShowAlertsModal(ticker || true)}
+        onOpenSizerModal={(ticker) => setShowSizerModal(ticker || true)}
+      />
 
       {/* Top Command Hub: Piyasa & Araştırma Radarı */}
       <Navigation />
@@ -221,6 +230,9 @@ function MainTerminal() {
                 onOpenAddModal={(ticker) => setShowAddModal(ticker || true)}
                 onOpenSellModal={(h) => setSelectedSellHolding(h)}
                 onOpenEditModal={(h) => setSelectedEditHolding(h)}
+                onOpenThesisModal={(h) => setSelectedThesisHolding(h)}
+                onOpenAlertsModal={(ticker) => setShowAlertsModal(ticker || true)}
+                onOpenSizerModal={(ticker) => setShowSizerModal(ticker || true)}
                 onOpenCashModal={() => setShowCashModal(true)}
                 onOpenPpfModal={() => setShowPpfModal(true)}
                 onSelectStockForChart={(t) => {
@@ -354,6 +366,28 @@ function MainTerminal() {
       {showAddGoldModal && <AddGoldModal onClose={() => setShowAddGoldModal(false)} />}
       {showPpfModal && <UpdatePpfModal onClose={() => setShowPpfModal(false)} />}
       {showCashModal && <UpdateCashModal onClose={() => setShowCashModal(false)} />}
+
+      {showAlertsModal && (
+        <AlertsCenterModal
+          initialTicker={typeof showAlertsModal === 'string' ? showAlertsModal : ''}
+          onClose={() => setShowAlertsModal(false)}
+        />
+      )}
+
+      {showSizerModal && (
+        <PositionSizerModal
+          initialTicker={typeof showSizerModal === 'string' ? showSizerModal : ''}
+          onOpenAddWithTicker={(t) => setShowAddModal(t || true)}
+          onClose={() => setShowSizerModal(false)}
+        />
+      )}
+
+      {selectedThesisHolding && (
+        <ThesisJournalModal
+          holding={selectedThesisHolding}
+          onClose={() => setSelectedThesisHolding(null)}
+        />
+      )}
     </div>
   );
 }

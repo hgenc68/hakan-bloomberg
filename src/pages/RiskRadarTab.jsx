@@ -1,11 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { Radar } from 'react-chartjs-2';
 import { Chart as ChartJS, registerables } from 'chart.js';
 import {
   ShieldAlert, Zap, Grid, Calendar, CheckCircle2, AlertTriangle, Snowflake,
   Scissors, PlusCircle, ArrowRight, ShieldCheck, Stethoscope, AlertOctagon,
-  TrendingDown, TrendingUp
+  TrendingDown, TrendingUp, RefreshCw, Link2
 } from 'lucide-react';
 import stocksData from '../data/stocksData.json';
 import benchmarkData from '../data/benchmarkData.json';
@@ -63,6 +63,72 @@ export default function RiskRadarTab({ onOpenSellModal, onOpenAddModal }) {
   const { portfolioSummary, currentCurrency, usdtry, setActiveTab } = useApp();
   const isTRY = currentCurrency === 'try';
   const sym = isTRY ? '₺' : '$';
+
+  // --- 90-DAY LIVE PORTFOLIO CORRELATION MATRIX STATE ---
+  const [corrData, setCorrData] = useState(null);
+  const [corrLoading, setCorrLoading] = useState(false);
+
+  const correlationSymbolsKey = useMemo(() => {
+    const list = [...(portfolioSummary?.enrichedHoldings || [])]
+      .filter(h => (h.valTRY || 0) > 100)
+      .sort((a, b) => (b.valTRY || 0) - (a.valTRY || 0));
+
+    const seen = new Set();
+    const pairs = [];
+    for (const h of list) {
+      const raw = (h.ticker || '').toUpperCase().trim();
+      const clean = raw.replace('.IS', '').replace('-USD', '');
+      const isGold = clean === 'GRAM_ALTIN' || clean === 'XAUT';
+      const label = isGold ? 'ALTIN' : clean;
+      if (seen.has(label)) continue;
+      seen.add(label);
+      const querySym = isGold ? 'GC=F' : (h.clean_ticker || raw);
+      pairs.push(`${label}:${querySym}`);
+      if (pairs.length >= 10) break;
+    }
+    return pairs.join(',');
+  }, [portfolioSummary?.enrichedHoldings]);
+
+  const fetchCorrelation = useCallback(async () => {
+    if (!correlationSymbolsKey || correlationSymbolsKey.split(',').length < 2) return;
+    setCorrLoading(true);
+    try {
+      const resp = await fetch(`/api/market?type=correlation&symbols=${encodeURIComponent(correlationSymbolsKey)}`);
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json?.status === 'success' && Array.isArray(json.labels) && json.labels.length >= 2) {
+          setCorrData(json);
+        }
+      }
+    } catch (e) {
+      console.warn('Correlation matrix fetch error:', e);
+    } finally {
+      setCorrLoading(false);
+    }
+  }, [correlationSymbolsKey]);
+
+  useEffect(() => {
+    fetchCorrelation();
+  }, [fetchCorrelation]);
+
+  const getCorrCellStyle = (val, isDiag) => {
+    if (isDiag) {
+      return { bg: 'var(--bg-card-hover)', color: 'var(--text-muted)', label: 'Öz Korelasyon' };
+    }
+    if (val === null || val === undefined) {
+      return { bg: 'transparent', color: 'var(--text-muted)', label: 'Yetersiz ortak işlem günü' };
+    }
+    if (val >= 0.75) {
+      return { bg: 'rgba(220, 38, 38, 0.28)', color: '#dc2626', label: 'Aşırı Çakışma — Aynı anda düşme riski çok yüksek' };
+    }
+    if (val >= 0.45) {
+      return { bg: 'rgba(217, 119, 6, 0.22)', color: '#d97706', label: 'Orta-Yüksek Bağımlılık — Birlikte hareket eğilimi' };
+    }
+    if (val >= 0.15) {
+      return { bg: 'rgba(100, 116, 139, 0.12)', color: 'var(--text-main)', label: 'Dengeli / Zayıf Bağ' };
+    }
+    return { bg: 'rgba(5, 150, 105, 0.22)', color: '#059669', label: 'Gerçek Kalkan — Bağımsız veya ters yönlü koruma' };
+  };
 
   // 1. DİNAMİK PORTFÖY SAĞLIK & KAR TANESİ HESAPLAMA MOTORU
   const healthAnalysis = useMemo(() => {
@@ -811,6 +877,154 @@ export default function RiskRadarTab({ onOpenSellModal, onOpenAddModal }) {
             Aksiyonları Uygula ➔
           </button>
         </div>
+      </div>
+
+      {/* 🔗 90-DAY LIVE PORTFOLIO CORRELATION MATRIX ("AYNI ANDA DÜŞENLER" RÖNTGENİ) */}
+      <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)', marginBottom: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <div style={{ fontWeight: 900, fontSize: 13.5, color: 'var(--text-bright)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Link2 size={16} className="text-cyan" />
+              <span>🔗 PORTFÖY KORELASYON MATRİSİ ("AYNI ANDA DÜŞENLER" RÖNTGENİ)</span>
+              <span className="nav-badge cyan" style={{ fontSize: 9.5 }}>90 GÜNLÜK CANLI PEARSON r</span>
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2 }}>
+              Portföyünüzdeki en büyük varlıkların gerçek günlük getirileriyle hesaplanan gizli çakışma ve koruma haritası
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="chip-btn"
+            onClick={fetchCorrelation}
+            disabled={corrLoading}
+            style={{ fontSize: 10.5, padding: '5px 10px' }}
+          >
+            <RefreshCw size={12} className={corrLoading ? 'spin' : ''} />
+            <span>{corrLoading ? 'Hesaplanıyor...' : 'Matrisi Yenile'}</span>
+          </button>
+        </div>
+
+        {corrLoading && !corrData ? (
+          <div style={{ padding: '26px 12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 11.5 }}>
+            90 günlük gerçek kapanış serileri çekilip Pearson korelasyon matrisi hesaplanıyor...
+          </div>
+        ) : corrData && corrData.labels?.length >= 2 ? (
+          <>
+            {/* Top 3 Diagnostic Summary Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 14 }}>
+              <div style={{ background: 'var(--bg-card-hover)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 14px' }}>
+                <div style={{ fontSize: 9.5, fontWeight: 800, color: 'var(--text-muted)' }}>ORTALAMA PORTFÖY KORELASYONU</div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+                  <span className="mono" style={{
+                    fontSize: 20,
+                    fontWeight: 900,
+                    color: corrData.avgCorrelation >= 0.55 ? 'var(--red)' : corrData.avgCorrelation >= 0.30 ? 'var(--gold)' : 'var(--emerald)'
+                  }}>
+                    {corrData.avgCorrelation >= 0 ? '+' : ''}{Number(corrData.avgCorrelation).toFixed(2)}
+                  </span>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                    (Gerçek Çeşitlendirme: <strong>{corrData.diversificationScore}/100</strong>)
+                  </span>
+                </div>
+                <div style={{ fontSize: 9.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                  {corrData.avgCorrelation >= 0.55
+                    ? '🔴 Varlıklarınız birbirine çok paralel hareket ediyor.'
+                    : corrData.avgCorrelation >= 0.30
+                      ? '🟡 Makul dağılım, ancak teknoloji çakışması mevcut.'
+                      : '🟢 Güçlü çeşitlendirme ve düşük sistematik çakışma.'}
+                </div>
+              </div>
+
+              <div style={{ background: 'rgba(220, 38, 38, 0.08)', border: '1px solid rgba(220, 38, 38, 0.28)', borderRadius: 8, padding: '10px 14px' }}>
+                <div style={{ fontSize: 9.5, fontWeight: 800, color: 'var(--red)' }}>🚨 EN YÜKSEK ÇAKIŞMA (AYNI ANDA DÜŞENLER)</div>
+                <div style={{ marginTop: 5, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  {(corrData.topRiskPairs || []).slice(0, 2).map((p, idx) => (
+                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontFamily: 'var(--font-mono)' }}>
+                      <strong style={{ color: 'var(--text-bright)' }}>{p.a} ↔ {p.b}</strong>
+                      <strong style={{ color: p.r >= 0.65 ? 'var(--red)' : 'var(--gold)' }}>
+                        {p.r >= 0 ? '+' : ''}{p.r.toFixed(2)} (%{Math.round(Math.abs(p.r) * 100)})
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ background: 'rgba(5, 150, 105, 0.08)', border: '1px solid rgba(5, 150, 105, 0.28)', borderRadius: 8, padding: '10px 14px' }}>
+                <div style={{ fontSize: 9.5, fontWeight: 800, color: 'var(--emerald)' }}>🛡️ EN GÜÇLÜ KALKAN (GERÇEK KORUMA)</div>
+                <div style={{ marginTop: 5, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  {(corrData.topHedgePairs || []).slice(0, 2).map((p, idx) => (
+                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontFamily: 'var(--font-mono)' }}>
+                      <strong style={{ color: 'var(--text-bright)' }}>{p.a} ↔ {p.b}</strong>
+                      <strong style={{ color: 'var(--emerald)' }}>
+                        {p.r >= 0 ? '+' : ''}{p.r.toFixed(2)}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Heatmap Legend */}
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 10, color: 'var(--text-muted)', marginBottom: 10 }}>
+              <span><strong style={{ color: '#dc2626' }}>■ +0.75 / +1.00:</strong> Aşırı Çakışma (Tek Risk)</span>
+              <span><strong style={{ color: '#d97706' }}>■ +0.45 / +0.74:</strong> Orta-Yüksek Bağımlılık</span>
+              <span><strong style={{ color: 'var(--text-muted)' }}>■ +0.15 / +0.44:</strong> Dengeli</span>
+              <span><strong style={{ color: '#059669' }}>■ -1.00 / +0.14:</strong> Gerçek Kalkan / Bağımsız</span>
+            </div>
+
+            {/* Interactive N x N Matrix Table */}
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 3, fontSize: 10.5, fontFamily: 'var(--font-mono)' }}>
+                <thead>
+                  <tr>
+                    <th style={{ padding: '6px 8px', textAlign: 'left', color: 'var(--text-muted)', fontSize: 9.5 }}>VARLIK</th>
+                    {corrData.labels.map(lbl => (
+                      <th key={lbl} style={{ padding: '6px 4px', textAlign: 'center', color: 'var(--text-bright)', fontWeight: 800, fontSize: 10 }}>
+                        {lbl}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {corrData.labels.map((rowLbl, rIdx) => (
+                    <tr key={rowLbl}>
+                      <td style={{ padding: '6px 8px', fontWeight: 800, color: 'var(--text-bright)', whiteSpace: 'nowrap', background: 'var(--bg-card-hover)', borderRadius: 4 }}>
+                        {rowLbl}
+                      </td>
+                      {corrData.matrix[rIdx].map((val, cIdx) => {
+                        const isDiag = rIdx === cIdx;
+                        const st = getCorrCellStyle(val, isDiag);
+                        return (
+                          <td
+                            key={`${rIdx}-${cIdx}`}
+                            title={`${rowLbl} ↔ ${corrData.labels[cIdx]}: ${val !== null ? val.toFixed(2) : '--'} (${st.label})`}
+                            style={{
+                              padding: '7px 4px',
+                              textAlign: 'center',
+                              borderRadius: 4,
+                              background: st.bg,
+                              color: st.color,
+                              fontWeight: isDiag ? 500 : 800,
+                              border: '1px solid var(--border)',
+                              cursor: 'default'
+                            }}
+                          >
+                            {isDiag ? '1.00' : (val !== null ? (val >= 0 ? `+${val.toFixed(2)}` : val.toFixed(2)) : '—')}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div style={{ padding: '20px 12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 11 }}>
+            Korelasyon matrisi için portföyünüzde en az 2 canlı fiyatlı varlık bulunmalıdır.
+          </div>
+        )}
       </div>
 
       {/* Real Live Trade Ledger Summary Cards */}

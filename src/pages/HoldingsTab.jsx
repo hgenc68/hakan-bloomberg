@@ -4,7 +4,7 @@ import {
   Search, ShoppingCart, Edit3, Trash2, Plus, ArrowUpDown, ArrowUp, ArrowDown, 
   Briefcase, Sparkles, AlertCircle, CheckCircle, ChevronDown, ChevronUp, 
   ArrowRight, ShieldCheck, PieChart, Layers, TrendingUp, BarChart3, Snowflake, Award, Target, Activity, Calendar, LineChart, RefreshCw,
-  Repeat, ShieldAlert, Cpu, CircleDollarSign
+  Repeat, ShieldAlert, Cpu, CircleDollarSign, BookOpen, Bell
 } from 'lucide-react';
 import { Bar, Radar } from 'react-chartjs-2';
 import { Chart as ChartJS, registerables } from 'chart.js';
@@ -17,8 +17,8 @@ import ExecutivePortfolioSnapshot from '../components/ExecutivePortfolioSnapshot
 
 ChartJS.register(...registerables);
 
-export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAddModal, onOpenCashModal, onOpenPpfModal, onSelectStockForChart, onSelectStockForAnalysis }) {
-  const { portfolioSummary, currentCurrency, deleteHolding, gramGoldPrice, usdtry, setActiveTab, fetchMarketData, isUpdatingMarket, lastMarketUpdate } = useApp();
+export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAddModal, onOpenThesisModal, onOpenAlertsModal, onOpenSizerModal, onOpenCashModal, onOpenPpfModal, onSelectStockForChart, onSelectStockForAnalysis }) {
+  const { portfolioSummary, currentCurrency, deleteHolding, gramGoldPrice, usdtry, setActiveTab, fetchMarketData, isUpdatingMarket, lastMarketUpdate, positionTheses = {} } = useApp();
   
   // 🌟 Main Sub-View: 'equity' (HİSSE - ETF) or 'all' (TÜM PORTFÖY)
   const [activeMainTab, setActiveMainTab] = useState('equity'); 
@@ -2609,6 +2609,41 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
                               <LineChart size={11} />
                               <span>Grafik</span>
                             </button>
+                            {(() => {
+                              const cleanK = (h.ticker || '').toUpperCase().replace('.IS', '').replace('-USD', '');
+                              const th = positionTheses[cleanK] || positionTheses[(h.ticker || '').toUpperCase()];
+                              return (
+                                <button
+                                  type="button"
+                                  className="chip-btn"
+                                  onClick={() => onOpenThesisModal && onOpenThesisModal(h)}
+                                  title={th ? `📓 Tez (${th.horizon}): ${th.buyThesis || 'Düzenlemek için tıklayın'}` : '📓 Yatırım Tezi & Çıkış Planı Ekle'}
+                                  style={{
+                                    background: th ? 'rgba(245, 158, 11, 0.16)' : 'transparent',
+                                    color: th ? 'var(--gold)' : 'var(--text-muted)',
+                                    border: `1px solid ${th ? 'var(--gold)' : 'var(--border)'}`,
+                                    padding: '3px 6px',
+                                    borderRadius: 4,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 2,
+                                    fontSize: 10
+                                  }}
+                                >
+                                  <BookOpen size={11} />
+                                  <span>{th ? 'Tez ✓' : 'Tez'}</span>
+                                </button>
+                              );
+                            })()}
+                            <button
+                              type="button"
+                              className="chip-btn"
+                              onClick={() => onOpenAlertsModal && onOpenAlertsModal(h.ticker)}
+                              title={`${h.ticker} için Akıllı Fiyat / İz Süren Stop Alarmı Kur`}
+                              style={{ padding: '3px 5px', borderRadius: 4, color: 'var(--gold)', borderColor: 'rgba(245, 158, 11, 0.35)' }}
+                            >
+                              <Bell size={11} />
+                            </button>
                             <button
                               type="button"
                               className="btn-action-row buy"
@@ -3093,6 +3128,41 @@ export default function HoldingsTab({ onOpenSellModal, onOpenEditModal, onOpenAd
                     </td>
                     <td className="text-right">
                       <div className="row-actions">
+                        {(() => {
+                          const cleanK = (h.ticker || '').toUpperCase().replace('.IS', '').replace('-USD', '');
+                          const th = positionTheses[cleanK] || positionTheses[(h.ticker || '').toUpperCase()];
+                          return (
+                            <button
+                              type="button"
+                              className="chip-btn"
+                              onClick={() => onOpenThesisModal && onOpenThesisModal(h)}
+                              title={th ? `📓 Tez (${th.horizon}): ${th.buyThesis || 'Düzenlemek için tıklayın'}` : '📓 Yatırım Tezi & Çıkış Planı Ekle'}
+                              style={{
+                                background: th ? 'rgba(245, 158, 11, 0.16)' : 'transparent',
+                                color: th ? 'var(--gold)' : 'var(--text-muted)',
+                                border: `1px solid ${th ? 'var(--gold)' : 'var(--border)'}`,
+                                padding: '3px 6px',
+                                borderRadius: 4,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                                fontSize: 10
+                              }}
+                            >
+                              <BookOpen size={11} />
+                              <span>{th ? 'Tez ✓' : 'Tez'}</span>
+                            </button>
+                          );
+                        })()}
+                        <button
+                          type="button"
+                          className="chip-btn"
+                          onClick={() => onOpenAlertsModal && onOpenAlertsModal(h.ticker)}
+                          title={`${h.ticker} için Akıllı Fiyat / İz Süren Stop Alarmı Kur`}
+                          style={{ padding: '3px 5px', borderRadius: 4, color: 'var(--gold)', borderColor: 'rgba(245, 158, 11, 0.35)' }}
+                        >
+                          <Bell size={11} />
+                        </button>
                         <button
                           type="button"
                           className="btn-action-row buy"

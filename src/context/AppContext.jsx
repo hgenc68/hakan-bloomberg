@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db } from '../firebase';
 import {
   collection,
@@ -360,6 +360,73 @@ export const AppProvider = ({ children }) => {
 
   const [toast, setToast] = useState(null);
 
+  // Smart Price, Support & Trailing Stop Alerts (Firestore + localStorage)
+  const [priceAlerts, setPriceAlerts] = useState(() => {
+    try {
+      const cached = localStorage.getItem('bloomberg_price_alerts_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  });
+
+  const [alertSoundEnabled, setAlertSoundEnabledState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('bloomberg_alert_sound');
+      return saved !== 'false';
+    } catch (e) {
+      return true;
+    }
+  });
+
+  const setAlertSoundEnabled = useCallback((val) => {
+    setAlertSoundEnabledState(Boolean(val));
+    try {
+      localStorage.setItem('bloomberg_alert_sound', String(Boolean(val)));
+    } catch (e) {}
+  }, []);
+
+  // Per-Position Investment Thesis & Exit Plan Journal (Firestore + localStorage)
+  const [positionTheses, setPositionTheses] = useState(() => {
+    try {
+      const cached = localStorage.getItem('bloomberg_position_theses_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return {};
+  });
+
+  const notifiedAlertIdsRef = useRef(new Set());
+
+  const playAlertChime = useCallback(() => {
+    if (!alertSoundEnabled || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const playTone = (freq, startOffset, dur) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + startOffset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + dur + 0.02);
+      };
+      playTone(880, 0, 0.18);
+      playTone(1174.66, 0.16, 0.25);
+    } catch (e) {}
+  }, [alertSoundEnabled]);
+
   const showToast = useCallback((message, icon = 'ℹ️', duration = 3500) => {
     setToast({ message, icon, id: Date.now() });
     setTimeout(() => setToast(null), duration);
@@ -444,12 +511,34 @@ export const AppProvider = ({ children }) => {
       }
     });
 
+    const unsubAlerts = onSnapshot(collection(db, 'price_alerts'), (snap) => {
+      const list = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      setPriceAlerts(list);
+      try {
+        localStorage.setItem('bloomberg_price_alerts_v1', JSON.stringify(list));
+      } catch (e) {}
+    }, () => {});
+
+    const unsubTheses = onSnapshot(collection(db, 'position_theses'), (snap) => {
+      const map = {};
+      snap.docs.forEach(d => {
+        map[d.id.toUpperCase()] = { ...d.data(), id: d.id };
+      });
+      setPositionTheses(map);
+      try {
+        localStorage.setItem('bloomberg_position_theses_v1', JSON.stringify(map));
+      } catch (e) {}
+    }, () => {});
+
     return () => {
       unsubHoldings();
       unsubGold();
       unsubAlloc();
       unsubLedger();
       unsubSettings();
+      unsubAlerts();
+      unsubTheses();
     };
   }, []);
 
@@ -506,6 +595,17 @@ export const AppProvider = ({ children }) => {
           symbolsToFetch.add(sym);
           if (sym.endsWith('.IS')) symbolsToFetch.add(sym.replace('.IS', ''));
           else if (isBistLike) symbolsToFetch.add(`${sym}.IS`);
+        }
+      });
+
+      // Also include any active alert tickers so watchlist alerts stay live
+      (priceAlerts || []).forEach(a => {
+        const raw = (a.ticker || '').toUpperCase().trim();
+        if (!raw || raw === 'GRAM_ALTIN') return;
+        const mapped = TICKER_MAP[raw] || raw;
+        symbolsToFetch.add(mapped);
+        if (a.currency === 'TRY' && !mapped.endsWith('.IS') && !mapped.includes('-')) {
+          symbolsToFetch.add(`${mapped}.IS`);
         }
       });
 
@@ -1529,6 +1629,205 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  // --- SMART PRICE & TRAILING STOP ALERT ENGINE ---
+  const resolveAlertLivePrice = useCallback((alert) => {
+    const raw = (alert.ticker || '').toUpperCase().trim();
+    if (raw === 'GRAM_ALTIN' || raw === 'GRAM ALTIN') return Number(gramGoldPrice) || 0;
+    const clean = raw.replace('.IS', '').replace('-USD', '');
+    const candidates = [
+      raw,
+      TICKER_MAP[raw],
+      alert.currency === 'TRY' ? `${clean}.IS` : clean,
+      clean,
+      `${clean}.IS`,
+      `${clean}-USD`
+    ].filter(Boolean);
+
+    for (const c of candidates) {
+      const q = marketQuotes[c];
+      if (q && Number(q.price) > 0) {
+        return Number(q.price);
+      }
+    }
+    const matchingHolding = (portfolioSummary?.enrichedHoldings || []).find(
+      h => (h.ticker || '').toUpperCase() === raw || (h.ticker || '').toUpperCase().replace('.IS', '') === clean
+    );
+    if (matchingHolding?.curPrice > 0) return Number(matchingHolding.curPrice);
+    return 0;
+  }, [marketQuotes, gramGoldPrice, portfolioSummary]);
+
+  const evaluatedAlerts = useMemo(() => {
+    return (priceAlerts || []).map(a => {
+      const livePrice = resolveAlertLivePrice(a);
+      const isTrailing = a.condition === 'trailing';
+      const trailPct = Number(a.trailPct) || 8;
+      const storedHigh = Number(a.highWaterMark) || Number(a.entryPrice) || livePrice || 0;
+      const effectiveHigh = isTrailing && livePrice > storedHigh ? livePrice : storedHigh;
+      const triggerPrice = isTrailing
+        ? Number((effectiveHigh * (1 - trailPct / 100)).toFixed(4))
+        : Number(a.targetPrice) || 0;
+
+      let isTriggered = false;
+      let distancePct = 0;
+
+      if (livePrice > 0 && triggerPrice > 0) {
+        if (a.condition === 'above') {
+          isTriggered = livePrice >= triggerPrice;
+          distancePct = ((triggerPrice - livePrice) / livePrice) * 100;
+        } else {
+          // 'below', 'stop', 'trailing'
+          isTriggered = livePrice <= triggerPrice;
+          distancePct = ((livePrice - triggerPrice) / livePrice) * 100;
+        }
+      }
+
+      return {
+        ...a,
+        livePrice,
+        effectiveHigh,
+        triggerPrice,
+        distancePct,
+        isTriggered: !a.muted && isTriggered,
+        rawConditionMet: isTriggered
+      };
+    });
+  }, [priceAlerts, resolveAlertLivePrice]);
+
+  // Auto-update trailing stop high-water marks & trigger sound/toast notifications
+  useEffect(() => {
+    evaluatedAlerts.forEach(a => {
+      // 1. Update highWaterMark upward when trailing stop sees a new high
+      if (a.condition === 'trailing' && a.livePrice > (Number(a.highWaterMark) || 0) * 1.002) {
+        const nextHigh = Number(a.livePrice.toFixed(4));
+        setPriceAlerts(prev => {
+          const updated = prev.map(item => item.id === a.id ? { ...item, highWaterMark: nextHigh } : item);
+          try { localStorage.setItem('bloomberg_price_alerts_v1', JSON.stringify(updated)); } catch (e) {}
+          return updated;
+        });
+        try {
+          setDoc(doc(db, 'price_alerts', a.id), { highWaterMark: nextHigh }, { merge: true }).catch(() => {});
+        } catch (e) {}
+      }
+
+      // 2. Fire session notification once per newly triggered active alert
+      if (a.isTriggered && !notifiedAlertIdsRef.current.has(a.id)) {
+        notifiedAlertIdsRef.current.add(a.id);
+        const sym = a.currency === 'TRY' ? '₺' : '$';
+        const condLabel = a.condition === 'above' ? 'Hedef Fiyat Aşıldı' : a.condition === 'trailing' ? `İz Süren Stop (-%${a.trailPct}) Tetiklendi` : a.condition === 'stop' ? 'Stop-Loss Tetiklendi' : 'Alım Fırsatı Bölgesinde';
+        showToast(`🔔 ${a.ticker}: ${condLabel}! (${sym}${Number(a.livePrice).toFixed(2)})`, a.condition === 'stop' || a.condition === 'trailing' ? '🚨' : '🎯', 6000);
+        playAlertChime();
+      }
+    });
+  }, [evaluatedAlerts, showToast, playAlertChime]);
+
+  const addPriceAlert = useCallback(async (alertInput) => {
+    const id = `alert_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const ticker = (alertInput.ticker || '').toUpperCase().trim();
+    if (!ticker) return;
+    const newAlert = {
+      id,
+      ticker,
+      currency: alertInput.currency || 'USD',
+      condition: alertInput.condition || 'above', // 'above' | 'below' | 'stop' | 'trailing'
+      targetPrice: Number(alertInput.targetPrice) || 0,
+      trailPct: Number(alertInput.trailPct) || 8,
+      highWaterMark: Number(alertInput.highWaterMark) || Number(alertInput.currentPrice) || 0,
+      note: (alertInput.note || '').trim(),
+      muted: false,
+      createdAt: Date.now()
+    };
+
+    setPriceAlerts(prev => {
+      const next = [newAlert, ...prev.filter(p => p.id !== id)];
+      try { localStorage.setItem('bloomberg_price_alerts_v1', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+
+    try {
+      await setDoc(doc(db, 'price_alerts', id), newAlert);
+    } catch (e) {}
+
+    showToast(`${ticker} için akıllı alarm kuruldu!`, '🔔');
+  }, [showToast]);
+
+  const deletePriceAlert = useCallback(async (id) => {
+    notifiedAlertIdsRef.current.delete(id);
+    setPriceAlerts(prev => {
+      const next = prev.filter(p => p.id !== id);
+      try { localStorage.setItem('bloomberg_price_alerts_v1', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+    try {
+      await deleteDoc(doc(db, 'price_alerts', id));
+    } catch (e) {}
+    showToast('Alarm silindi.', '🗑️');
+  }, [showToast]);
+
+  const toggleAlertMute = useCallback(async (id) => {
+    let nextMuted = false;
+    setPriceAlerts(prev => {
+      const next = prev.map(p => {
+        if (p.id === id) {
+          nextMuted = !p.muted;
+          return { ...p, muted: nextMuted };
+        }
+        return p;
+      });
+      try { localStorage.setItem('bloomberg_price_alerts_v1', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+    if (!nextMuted) {
+      notifiedAlertIdsRef.current.delete(id);
+    }
+    try {
+      await setDoc(doc(db, 'price_alerts', id), { muted: nextMuted }, { merge: true });
+    } catch (e) {}
+  }, []);
+
+  // --- PER-POSITION INVESTMENT THESIS & EXIT PLAN JOURNAL ---
+  const savePositionThesis = useCallback(async (rawTicker, thesisData) => {
+    const key = (rawTicker || '').toUpperCase().trim().replace('.IS', '').replace('-USD', '');
+    if (!key) return;
+    const payload = {
+      id: key,
+      ticker: (rawTicker || key).toUpperCase().trim(),
+      buyThesis: (thesisData.buyThesis || '').trim(),
+      exitPlan: (thesisData.exitPlan || '').trim(),
+      horizon: thesisData.horizon || 'Orta Vade (6-12 Ay)',
+      conviction: thesisData.conviction || 'Yüksek',
+      targetPrice: thesisData.targetPrice ? Number(thesisData.targetPrice) : null,
+      stopPrice: thesisData.stopPrice ? Number(thesisData.stopPrice) : null,
+      updatedAt: new Date().toISOString()
+    };
+
+    setPositionTheses(prev => {
+      const next = { ...prev, [key]: payload };
+      try { localStorage.setItem('bloomberg_position_theses_v1', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+
+    try {
+      await setDoc(doc(db, 'position_theses', key), payload, { merge: true });
+    } catch (e) {}
+
+    showToast(`${key} yatırım tezi ve çıkış planı kaydedildi!`, '📓');
+  }, [showToast]);
+
+  const deletePositionThesis = useCallback(async (rawTicker) => {
+    const key = (rawTicker || '').toUpperCase().trim().replace('.IS', '').replace('-USD', '');
+    if (!key) return;
+    setPositionTheses(prev => {
+      const next = { ...prev };
+      delete next[key];
+      try { localStorage.setItem('bloomberg_position_theses_v1', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+    try {
+      await deleteDoc(doc(db, 'position_theses', key));
+    } catch (e) {}
+    showToast(`${key} yatırım tezi silindi.`, '🗑️');
+  }, [showToast]);
+
   const value = {
     holdings,
     goldPurchases,
@@ -1562,6 +1861,17 @@ export const AppProvider = ({ children }) => {
     toast,
     showToast,
     portfolioSummary,
+    // Smart Alerts & Investment Journal
+    priceAlerts,
+    evaluatedAlerts,
+    alertSoundEnabled,
+    setAlertSoundEnabled,
+    addPriceAlert,
+    deletePriceAlert,
+    toggleAlertMute,
+    positionTheses,
+    savePositionThesis,
+    deletePositionThesis,
     // Actions
     addHolding,
     updateHolding,

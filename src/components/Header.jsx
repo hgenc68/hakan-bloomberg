@@ -1,8 +1,8 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { RefreshCw, CloudCheck, TrendingUp, TrendingDown, DollarSign, Sun, Moon } from 'lucide-react';
+import { RefreshCw, CloudCheck, TrendingUp, TrendingDown, DollarSign, Sun, Moon, Bell, Calculator } from 'lucide-react';
 
-export default function Header() {
+export default function Header({ onOpenAlertsModal, onOpenSizerModal }) {
   const {
     marketQuotes,
     usdtry,
@@ -14,8 +14,12 @@ export default function Header() {
     setTheme,
     lastMarketUpdate,
     portfolioSummary,
-    gramGoldPrice
+    gramGoldPrice,
+    evaluatedAlerts = []
   } = useApp();
+
+  const triggeredAlertsCount = evaluatedAlerts.filter(a => a.isTriggered).length;
+  const activeAlertsCount = evaluatedAlerts.filter(a => !a.muted).length;
 
   const tickers = [
     { label: 'USD/TRY', key: 'USDTRY=X', fallback: usdtry, suffix: '₺' },
@@ -113,6 +117,62 @@ export default function Header() {
               <span>KOYU</span>
             </button>
           </div>
+
+          {/* Pre-Trade Position Size & Commission Simulator Button */}
+          <button
+            type="button"
+            className="chip-btn"
+            onClick={() => onOpenSizerModal && onOpenSizerModal()}
+            title="Alım Öncesi 1R Risk, Komisyon ($1.50) & Tavan Simülatörü"
+            style={{
+              padding: '5px 10px',
+              fontSize: 10.5,
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              borderColor: 'rgba(16, 185, 129, 0.35)',
+              color: 'var(--emerald)'
+            }}
+          >
+            <Calculator size={13} />
+            <span>SİMÜLATÖR</span>
+          </button>
+
+          {/* Smart Price & Trailing Stop Alerts Center Button */}
+          <button
+            type="button"
+            className="chip-btn"
+            onClick={() => onOpenAlertsModal && onOpenAlertsModal()}
+            title="Akıllı Fiyat, Destek & İz Süren Stop Alarm Merkezi"
+            style={{
+              padding: '5px 10px',
+              fontSize: 10.5,
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              borderColor: triggeredAlertsCount > 0 ? 'var(--red)' : 'rgba(245, 158, 11, 0.4)',
+              color: triggeredAlertsCount > 0 ? 'var(--red)' : 'var(--gold)',
+              background: triggeredAlertsCount > 0 ? 'rgba(239, 68, 68, 0.14)' : undefined
+            }}
+          >
+            <Bell size={13} />
+            <span>ALARM</span>
+            {(triggeredAlertsCount > 0 || activeAlertsCount > 0) && (
+              <span style={{
+                fontSize: 9,
+                fontWeight: 900,
+                padding: '1px 5px',
+                borderRadius: 99,
+                background: triggeredAlertsCount > 0 ? 'var(--red)' : 'var(--gold)',
+                color: '#ffffff',
+                lineHeight: 1.2
+              }}>
+                {triggeredAlertsCount > 0 ? triggeredAlertsCount : activeAlertsCount}
+              </span>
+            )}
+          </button>
 
           {/* Refresh Button */}
           <button

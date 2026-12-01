@@ -1562,6 +1562,133 @@ export default async function handler(req, res) {
     }
   }
 
+  // Handle 90-day live Portfolio Correlation Matrix (Pearson r over overlapping daily returns)
+  if (type === 'correlation') {
+    try {
+      const rawParam = String(req.query.symbols || '').trim();
+      const inputItems = rawParam
+        .split(',')
+        .map(s => s.trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 12);
+
+      if (inputItems.length < 2) {
+        return res.status(200).json({ status: 'success', labels: [], matrix: [], topRiskPairs: [], topHedgePairs: [] });
+      }
+
+      const fetchList = inputItems.map(item => {
+        const parts = item.split(':');
+        const displayLabel = parts[0];
+        const querySymRaw = parts[1] || parts[0];
+        let yahooSym = querySymRaw;
+        if (querySymRaw === 'GRAM_ALTIN' || querySymRaw === 'XAUT' || querySymRaw === 'XAUT-USD') {
+          yahooSym = 'GC=F';
+        } else {
+          yahooSym = resolveSymbol(querySymRaw);
+        }
+        return { label: displayLabel, yahooSym };
+      });
+
+      const returnMaps = {};
+      await Promise.all(fetchList.map(async ({ label, yahooSym }) => {
+        try {
+          const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=3mo`;
+          const resp = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' } });
+          if (!resp.ok) return;
+          const j = await resp.json();
+          const result = j?.chart?.result?.[0];
+          const timestamps = result?.timestamp || [];
+          const closes = result?.indicators?.quote?.[0]?.close || [];
+          const dailyPairs = [];
+          for (let i = 0; i < timestamps.length; i++) {
+            const c = closes[i];
+            if (typeof c === 'number' && !isNaN(c) && c > 0) {
+              dailyPairs.push({ date: new Date(timestamps[i] * 1000).toISOString().slice(0, 10), close: c });
+            }
+          }
+          if (dailyPairs.length < 10) return;
+          const retMap = new Map();
+          for (let i = 1; i < dailyPairs.length; i++) {
+            const r = (dailyPairs[i].close - dailyPairs[i - 1].close) / dailyPairs[i - 1].close;
+            if (Number.isFinite(r)) {
+              retMap.set(dailyPairs[i].date, r);
+            }
+          }
+          if (retMap.size >= 8) {
+            returnMaps[label] = retMap;
+          }
+        } catch (e) {}
+      }));
+
+      const validLabels = fetchList.map(f => f.label).filter(lbl => returnMaps[lbl]);
+      const n = validLabels.length;
+
+      const calcPearson = (mapA, mapB) => {
+        const xs = [];
+        const ys = [];
+        for (const [dt, valA] of mapA.entries()) {
+          if (mapB.has(dt)) {
+            xs.push(valA);
+            ys.push(mapB.get(dt));
+          }
+        }
+        const m = xs.length;
+        if (m < 8) return null;
+        const meanX = xs.reduce((a, b) => a + b, 0) / m;
+        const meanY = ys.reduce((a, b) => a + b, 0) / m;
+        let num = 0, denX = 0, denY = 0;
+        for (let k = 0; k < m; k++) {
+          const dx = xs[k] - meanX;
+          const dy = ys[k] - meanY;
+          num += dx * dy;
+          denX += dx * dx;
+          denY += dy * dy;
+        }
+        if (denX === 0 || denY === 0) return 0;
+        return Number(Math.max(-1, Math.min(1, num / Math.sqrt(denX * denY))).toFixed(2));
+      };
+
+      const matrix = [];
+      const pairList = [];
+      for (let i = 0; i < n; i++) {
+        const row = [];
+        for (let j = 0; j < n; j++) {
+          if (i === j) {
+            row.push(1.0);
+          } else {
+            const corr = calcPearson(returnMaps[validLabels[i]], returnMaps[validLabels[j]]);
+            row.push(corr);
+            if (j > i && corr !== null) {
+              pairList.push({ a: validLabels[i], b: validLabels[j], r: corr });
+            }
+          }
+        }
+        matrix.push(row);
+      }
+
+      const avgCorrelation = pairList.length > 0
+        ? Number((pairList.reduce((acc, p) => acc + p.r, 0) / pairList.length).toFixed(2))
+        : 0;
+      const diversificationScore = Math.max(10, Math.min(98, Math.round((1 - Math.max(0, avgCorrelation)) * 100)));
+      const topRiskPairs = [...pairList].sort((a, b) => b.r - a.r).slice(0, 4);
+      const topHedgePairs = [...pairList].sort((a, b) => a.r - b.r).slice(0, 4);
+
+      res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
+      return res.status(200).json({
+        status: 'success',
+        labels: validLabels,
+        matrix,
+        avgCorrelation,
+        diversificationScore,
+        topRiskPairs,
+        topHedgePairs,
+        timestamp: Date.now()
+      });
+    } catch (err) {
+      return res.status(500).json({ status: 'error', message: err.message });
+    }
+  }
+
   // Handle dedicated earnings calendar and announced results registry
   if (type === 'earnings') {
     res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=120');
