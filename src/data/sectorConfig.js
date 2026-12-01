@@ -176,6 +176,7 @@ export const TICKER_SECTOR_MAP = {
   'KORDS.IS': 'industrials_defense',
 
   // Enerji, Rafineri & Emtia
+  'BE': 'energy_materials',
   'TUPRS': 'energy_materials',
   'TUPRS.IS': 'energy_materials',
   'XOM': 'energy_materials',

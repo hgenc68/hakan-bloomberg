@@ -469,7 +469,7 @@ export const AppProvider = ({ children }) => {
         'NVDA', 'AMZN', 'SOFI', 'AAPL', 'MSFT', 'TSLA', 'GOOGL', 'META', 'PLTR', 'AMD', 'TSM', 'AVGO',
         'CVX', 'XOM', 'ABBV', 'TXN', 'MRK', 'JPM', 'LLY', 'JNJ', 'QCOM', 'CSCO', 'CAT', 'GLD', 'ITA', 'SCHD',
         // Quant Screener & Trade Momentum Leaders
-        'APP', 'MU', 'ASML', 'LRCX', 'KLAC', 'AMAT', 'FIX', 'ANET', 'CRDO', 'COHR', 'AXON', 'SYM', 'ASND', 'EXEL', 'ISRG', 'UNH', 'WSM', 'COST', 'MELI', 'V', 'MA', 'BRK-B', 'NFLX', 'ORCL', 'CRM',
+        'APP', 'BE', 'MU', 'ASML', 'LRCX', 'KLAC', 'AMAT', 'FIX', 'ANET', 'CRDO', 'COHR', 'AXON', 'SYM', 'ASND', 'EXEL', 'ISRG', 'UNH', 'WSM', 'COST', 'MELI', 'V', 'MA', 'BRK-B', 'NFLX', 'ORCL', 'CRM',
         // BIST Core Leaders (Top 10 & Leaders)
         'THYAO.IS', 'TUPRS.IS', 'FROTO.IS', 'EREGL.IS', 'ASELS.IS', 'BIMAS.IS', 'KCHOL.IS', 'SISE.IS', 'GARAN.IS', 'AKBNK.IS', 'BYDNR.IS', 'BYDNR',
         'AGHOL.IS', 'KRDMD.IS', 'SOKM.IS', 'CCOLA.IS', 'BRSAN.IS', 'VAKBN.IS', 'TRGYO.IS', 'AEFES.IS', 'HALKB.IS', 'TOASO.IS',

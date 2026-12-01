@@ -44,6 +44,7 @@ const BRAND_DATA = {
   AVGO: { name: 'Broadcom Inc.', color: '#cc092f', text: '#fff', icon: '📶', moat: 'Özel yapay zekâ ASIC çipleri ve VMWare yazılım lisansları' },
   TSM: { name: 'Taiwan Semiconductor (TSMC)', color: '#e4002b', text: '#fff', icon: '⚙️', moat: '3nm ve 2nm gelişmiş çip üretim tekeli ve dökümhane liderliği' },
   VRT: { name: 'Vertiv Holdings Co', color: '#f15a24', text: '#fff', icon: '❄️', moat: 'Yapay zekâ veri merkezleri için sıvı soğutma ve güç yönetimi' },
+  BE: { name: 'Bloom Energy Corp.', color: '#059669', text: '#fff', icon: '🔋', moat: 'AI veri merkezleri için katı oksit yakıt hücresi (SOFC) ve şebeke dışı güç altyapısı' },
   CAMT: { name: 'Camtek Ltd.', color: '#0ea5e9', text: '#fff', icon: '🔬', moat: 'İleri paketleme ve çip muayene cihazları liderliği' },
   ALAB: { name: 'Astera Labs, Inc.', color: '#6366f1', text: '#fff', icon: '🔌', moat: 'PCIe & CXL yapay zekâ bağlantı (interconnect) çipleri' },
   GRAM_ALTIN: { name: 'Gram Altın (Kur Kalkanı)', color: '#eab308', text: '#000', icon: '🟡', moat: 'Jeopolitik risklere ve devalüasyona karşı nihai rezerv kalkan' },
@@ -159,11 +160,12 @@ export default function ExecutivePortfolioSnapshot({
 
     // 1. Rekabet Üstünlükleri (Moats & Durability)
     const moatPoints = [];
-    if (topTickers.includes('NVDA') || topTickers.includes('ANT') || topTickers.includes('TSM')) {
+    if (topTickers.includes('NVDA') || topTickers.includes('ANT') || topTickers.includes('TSM') || topTickers.includes('BE')) {
       const aiNames = [];
       if (topTickers.includes('NVDA')) aiNames.push('Nvidia (CUDA ekosistemi ve GPU pazar hakimiyeti)');
       if (topTickers.includes('ANT')) aiNames.push('Anthropic (Claude kurumsal modelleri & entegrasyon gücü)');
       if (topTickers.includes('TSM')) aiNames.push('TSMC (gelişmiş dökümhane tekeli)');
+      if (topTickers.includes('BE')) aiNames.push('Bloom Energy (AI veri merkezleri için yakıt hücresi güç altyapısı)');
       moatPoints.push(
         `${aiNames.join(' ve ')} ile yapay zekâ altyapısındaki rekabet üstünlüğünü ve fiyatlama gücünü elinde tutuyor.`
       );
@@ -191,7 +193,7 @@ export default function ExecutivePortfolioSnapshot({
 
     // 2. Riskler & Yoğunlaşma (Concentration & Systemic Headwinds)
     const riskPoints = [];
-    const techTickers = ['NVDA', 'ANT', 'MU', 'AVGO', 'TSM', 'VRT', 'ALAB', 'CAMT', 'DRAM'];
+    const techTickers = ['NVDA', 'ANT', 'MU', 'AVGO', 'TSM', 'VRT', 'BE', 'ALAB', 'CAMT', 'DRAM'];
     const heldTech = topHoldings.filter(h => techTickers.includes(h.cleanTicker));
     const techWeight = heldTech.reduce((sum, h) => sum + h.weight, 0);
 
