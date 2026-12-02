@@ -55,9 +55,11 @@ function alignCandlesToDates(candles, dateList, fallbackSliceLen) {
 }
 
 export default function BenchmarkTab() {
-  const { currentCurrency, portfolioSummary } = useApp();
+  const { currentCurrency, portfolioSummary, theme } = useApp();
   const isTRY = currentCurrency === 'try';
+  const isLight = theme === 'light';
   const sym = isTRY ? '₺' : '$';
+  const portfolioNeonColor = isLight ? '#00c853' : '#00ff88';
 
   const [timeframe, setTimeframe] = useState('1Y');
   const [candleMap, setCandleMap] = useState({});
@@ -229,22 +231,42 @@ export default function BenchmarkTab() {
   const chartData = useMemo(() => {
     const datasets = [];
 
-    // Primary Line: User's Real Portfolio
+    // Primary Line: User's Real Portfolio (High-Visibility Neon Green Hero Line)
     if (activeSeries.PORTFOLIO && normalizedCurves.PORTFOLIO?.length > 0) {
+      const portData = normalizedCurves.PORTFOLIO;
+      const lastIdx = portData.length - 1;
       datasets.push({
-        label: 'PORTFÖYÜM (Gerçek Ağırlıklı Sepet)',
-        data: normalizedCurves.PORTFOLIO,
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.12)',
-        borderWidth: 3.2,
-        pointRadius: 0,
-        pointHoverRadius: 5,
+        label: '★ PORTFÖYÜM (Gerçek Ağırlıklı Sepet)',
+        data: portData,
+        borderColor: portfolioNeonColor,
+        backgroundColor: (context) => {
+          const chart = context.chart;
+          const { ctx, chartArea } = chart;
+          if (!chartArea) {
+            return isLight ? 'rgba(0, 200, 83, 0.14)' : 'rgba(0, 255, 136, 0.18)';
+          }
+          const grad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+          grad.addColorStop(0, isLight ? 'rgba(0, 200, 83, 0.24)' : 'rgba(0, 255, 136, 0.28)');
+          grad.addColorStop(1, isLight ? 'rgba(0, 200, 83, 0.01)' : 'rgba(0, 255, 136, 0.01)');
+          return grad;
+        },
+        borderWidth: 4.2,
+        pointRadius: (ctx) => (ctx.dataIndex === lastIdx ? 5.5 : 0),
+        pointBackgroundColor: portfolioNeonColor,
+        pointBorderColor: isLight ? '#ffffff' : '#06080e',
+        pointBorderWidth: 2,
+        pointHoverRadius: 6.5,
+        pointHoverBackgroundColor: portfolioNeonColor,
+        pointHoverBorderColor: '#ffffff',
+        pointHoverBorderWidth: 2,
         fill: true,
-        tension: 0.25
+        tension: 0.25,
+        order: 0,
+        isPortfolioHero: true
       });
     }
 
-    // Benchmark Lines
+    // Benchmark Lines (Subtle secondary lines behind Portfolio)
     BENCHMARKS.forEach(bm => {
       if (activeSeries[bm.id] && normalizedCurves[bm.id]?.length > 0) {
         datasets.push({
@@ -252,10 +274,12 @@ export default function BenchmarkTab() {
           data: normalizedCurves[bm.id],
           borderColor: bm.color,
           backgroundColor: 'transparent',
-          borderWidth: 2.1,
+          borderWidth: 1.8,
+          borderDash: [4, 3],
           pointRadius: 0,
           pointHoverRadius: 4,
-          tension: 0.25
+          tension: 0.25,
+          order: 2
         });
       }
     });
@@ -264,15 +288,42 @@ export default function BenchmarkTab() {
       labels: dates,
       datasets
     };
-  }, [dates, normalizedCurves, activeSeries]);
+  }, [dates, normalizedCurves, activeSeries, portfolioNeonColor, isLight]);
 
-  const chartOptions = {
+  // Custom neon glow halo plugin exclusively for the Portfolio hero line
+  const portfolioGlowPlugin = useMemo(() => ({
+    id: 'portfolioNeonGlow',
+    beforeDatasetDraw(chart, args) {
+      const ds = chart.data.datasets[args.index];
+      if (ds?.isPortfolioHero) {
+        const { ctx } = chart;
+        ctx.save();
+        ctx.shadowColor = isLight ? 'rgba(0, 200, 83, 0.40)' : 'rgba(0, 255, 136, 0.80)';
+        ctx.shadowBlur = isLight ? 8 : 14;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+      }
+    },
+    afterDatasetDraw(chart, args) {
+      const ds = chart.data.datasets[args.index];
+      if (ds?.isPortfolioHero) {
+        chart.ctx.restore();
+      }
+    }
+  }), [isLight]);
+
+  const chartOptions = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
       legend: {
-        labels: { color: '#cbd5e1', font: { size: 11, weight: 'bold' } }
+        labels: {
+          color: isLight ? '#0f172a' : '#e2e8f0',
+          font: { size: 11.5, weight: 'bold' },
+          usePointStyle: true,
+          padding: 16
+        }
       },
       tooltip: {
         callbacks: {
@@ -282,18 +333,18 @@ export default function BenchmarkTab() {
     },
     scales: {
       x: {
-        ticks: { color: '#64748b', maxTicksLimit: 10 },
-        grid: { color: 'rgba(255,255,255,0.04)' }
+        ticks: { color: isLight ? '#475569' : '#64748b', maxTicksLimit: 10 },
+        grid: { color: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255,255,255,0.04)' }
       },
       y: {
         ticks: {
-          color: '#94a3b8',
+          color: isLight ? '#334155' : '#94a3b8',
           callback: (v) => `${v >= 0 ? '+' : ''}${v}%`
         },
-        grid: { color: 'rgba(255,255,255,0.06)' }
+        grid: { color: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255,255,255,0.06)' }
       }
     }
-  };
+  }), [isLight]);
 
   const [sortConfig, setSortConfig] = useState({
     key: 'dayPct',
@@ -569,21 +620,21 @@ export default function BenchmarkTab() {
 
       {/* LIVE NORMALIZED CHART */}
       <div style={{
-        background: 'rgba(15, 23, 42, 0.88)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        background: 'var(--bg-card)',
+        border: '1px solid var(--border)',
         borderRadius: '14px',
         padding: '20px'
       }}>
-        <h3 style={{ margin: '0 0 14px 0', fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>
+        <h3 style={{ margin: '0 0 14px 0', fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-bright)' }}>
           📈 Canlı Normalize Yüzdesel Getiri Grafiği ({timeframe}) — Portföyüm vs Küresel Endeksler
         </h3>
         <div style={{ height: '360px' }}>
           {loading ? (
-            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
+            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
               ⏳ Portföy Varlıkları ve Küresel Benchmark Mum Serileri Çekiliyor...
             </div>
           ) : (
-            <Line data={chartData} options={chartOptions} />
+            <Line key={theme} data={chartData} options={chartOptions} plugins={[portfolioGlowPlugin]} />
           )}
         </div>
       </div>
