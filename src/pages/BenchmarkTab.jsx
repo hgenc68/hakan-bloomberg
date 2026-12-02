@@ -59,7 +59,7 @@ export default function BenchmarkTab() {
   const isTRY = currentCurrency === 'try';
   const isLight = theme === 'light';
   const sym = isTRY ? '₺' : '$';
-  const portfolioNeonColor = isLight ? '#00c853' : '#00ff88';
+  const portfolioNeonColor = 'rgb(0, 230, 15)';
 
   const [timeframe, setTimeframe] = useState('1Y');
   const [candleMap, setCandleMap] = useState({});
@@ -243,11 +243,11 @@ export default function BenchmarkTab() {
           const chart = context.chart;
           const { ctx, chartArea } = chart;
           if (!chartArea) {
-            return isLight ? 'rgba(0, 200, 83, 0.14)' : 'rgba(0, 255, 136, 0.18)';
+            return isLight ? 'rgba(0, 230, 15, 0.14)' : 'rgba(0, 230, 15, 0.18)';
           }
           const grad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-          grad.addColorStop(0, isLight ? 'rgba(0, 200, 83, 0.24)' : 'rgba(0, 255, 136, 0.28)');
-          grad.addColorStop(1, isLight ? 'rgba(0, 200, 83, 0.01)' : 'rgba(0, 255, 136, 0.01)');
+          grad.addColorStop(0, isLight ? 'rgba(0, 230, 15, 0.24)' : 'rgba(0, 230, 15, 0.28)');
+          grad.addColorStop(1, 'rgba(0, 230, 15, 0.01)');
           return grad;
         },
         borderWidth: 4.2,
@@ -298,7 +298,7 @@ export default function BenchmarkTab() {
       if (ds?.isPortfolioHero) {
         const { ctx } = chart;
         ctx.save();
-        ctx.shadowColor = isLight ? 'rgba(0, 200, 83, 0.40)' : 'rgba(0, 255, 136, 0.80)';
+        ctx.shadowColor = isLight ? 'rgba(0, 230, 15, 0.45)' : 'rgba(0, 230, 15, 0.85)';
         ctx.shadowBlur = isLight ? 8 : 14;
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 0;
