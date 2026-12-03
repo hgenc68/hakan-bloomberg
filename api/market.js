@@ -1169,6 +1169,525 @@ async function fetchEquitiesMatrix() {
   return ordered;
 }
 
+// ============================================================================
+// 12-CHART INSTITUTIONAL FUNDAMENTALS WALL ENGINE (SEC EDGAR XBRL + YAHOO)
+// ============================================================================
+let secCikMapCache = null;
+let secCikMapFetchedAt = 0;
+const fundamentalsWallCache = new Map();
+
+const SEC_HEADERS = {
+  'User-Agent': 'HakanGencBloombergTerminal/2.0 (analytics@hakangencfinance.local)',
+  'Accept': 'application/json'
+};
+
+async function getSecCikForTicker(cleanTicker) {
+  const now = Date.now();
+  if (!secCikMapCache || (now - secCikMapFetchedAt) > 24 * 60 * 60 * 1000) {
+    try {
+      const resp = await fetch('https://www.sec.gov/files/company_tickers.json', { headers: SEC_HEADERS });
+      if (resp.ok) {
+        const json = await resp.json();
+        const map = {};
+        Object.values(json || {}).forEach(item => {
+          if (item?.ticker && item?.cik_str != null) {
+            map[String(item.ticker).toUpperCase()] = String(item.cik_str).padStart(10, '0');
+          }
+        });
+        secCikMapCache = map;
+        secCikMapFetchedAt = now;
+      }
+    } catch (e) {}
+  }
+  if (!secCikMapCache) return null;
+  const t = cleanTicker.toUpperCase().replace('.', '-');
+  return secCikMapCache[t] || secCikMapCache[cleanTicker.toUpperCase()] || null;
+}
+
+function toQuarterKey(dateStr) {
+  const dt = new Date(dateStr);
+  if (isNaN(dt.getTime())) return null;
+  const yr = dt.getFullYear();
+  const q = Math.floor(dt.getMonth() / 3) + 1;
+  return { key: `${yr}-Q${q}`, label: `Q${q} ${String(yr).slice(-2)}`, yr, q, ts: dt.getTime(), dateStr };
+}
+
+function extractSecSeries(facts, tagList, unitPreference = ['USD', 'USD/shares', 'shares'], isInstant = false) {
+  const gaap = facts?.['us-gaap'] || {};
+  const ifrs = facts?.['ifrs-full'] || {};
+  const rawRecords = [];
+
+  for (const tag of tagList) {
+    const node = gaap[tag] || ifrs[tag];
+    if (!node?.units) continue;
+    let arr = null;
+    for (const u of unitPreference) {
+      if (Array.isArray(node.units[u]) && node.units[u].length > 0) {
+        arr = node.units[u];
+        break;
+      }
+    }
+    if (!arr) {
+      const firstKey = Object.keys(node.units)[0];
+      if (firstKey) arr = node.units[firstKey];
+    }
+    if (arr && arr.length > 0) {
+      for (const r of arr) {
+        if (typeof r.val === 'number' && !isNaN(r.val) && r.end && (r.form === '10-Q' || r.form === '10-K' || r.form === '20-F' || r.form === '6-K')) {
+          rawRecords.push(r);
+        }
+      }
+      if (rawRecords.length > 8) break;
+    }
+  }
+
+  const quarterlyMap = new Map();
+  const ytd9mMap = new Map();
+  const annualMap = new Map();
+
+  for (const r of rawRecords) {
+    const endTs = new Date(r.end).getTime();
+    if (isNaN(endTs)) continue;
+    const filedTs = r.filed ? new Date(r.filed).getTime() : 0;
+
+    if (isInstant || !r.start) {
+      const qInfo = toQuarterKey(r.end);
+      if (!qInfo) continue;
+      const prevQ = quarterlyMap.get(qInfo.key);
+      if (!prevQ || endTs > prevQ.ts || (endTs === prevQ.ts && filedTs >= prevQ.filedTs)) {
+        quarterlyMap.set(qInfo.key, { ...qInfo, val: r.val, filedTs });
+      }
+      if (r.form === '10-K' || r.form === '20-F') {
+        const yrKey = String(qInfo.yr);
+        const prevA = annualMap.get(yrKey);
+        if (!prevA || endTs > prevA.ts || (endTs === prevA.ts && filedTs >= prevA.filedTs)) {
+          annualMap.set(yrKey, { key: yrKey, label: `FY${String(qInfo.yr).slice(-2)}`, yr: qInfo.yr, ts: endTs, dateStr: r.end, val: r.val, filedTs });
+        }
+      }
+      continue;
+    }
+
+    const startTs = new Date(r.start).getTime();
+    if (isNaN(startTs)) continue;
+    const days = Math.round((endTs - startTs) / (1000 * 60 * 60 * 24));
+    const qInfo = toQuarterKey(r.end);
+    if (!qInfo) continue;
+
+    if (days >= 70 && days <= 115) {
+      // Standalone quarter
+      const prevQ = quarterlyMap.get(qInfo.key);
+      if (!prevQ || filedTs >= prevQ.filedTs) {
+        quarterlyMap.set(qInfo.key, { ...qInfo, val: r.val, filedTs, startTs });
+      }
+    } else if (days >= 245 && days <= 295) {
+      // 9-month YTD (used to derive standalone Q4 from 10-K FY)
+      const prev9 = ytd9mMap.get(r.end);
+      if (!prev9 || filedTs >= prev9.filedTs) {
+        ytd9mMap.set(r.end, { startTs, endTs, val: r.val, filedTs });
+      }
+    } else if (days >= 335 && days <= 390) {
+      // Full fiscal year (10-K)
+      const yrKey = String(qInfo.yr);
+      const prevA = annualMap.get(yrKey);
+      if (!prevA || filedTs >= prevA.filedTs) {
+        annualMap.set(yrKey, { key: yrKey, label: `FY${String(qInfo.yr).slice(-2)}`, yr: qInfo.yr, ts: endTs, dateStr: r.end, val: r.val, filedTs, startTs });
+      }
+    }
+  }
+
+  // Derive missing standalone Q4 quarters: FY_val - 9M_YTD_val (matching startTs within +-10 days)
+  if (!isInstant) {
+    const ytd9Arr = Array.from(ytd9mMap.values());
+    for (const ann of annualMap.values()) {
+      const qInfo = toQuarterKey(ann.dateStr);
+      if (!qInfo || quarterlyMap.has(qInfo.key)) continue;
+      // Match 9M YTD that shares the same fiscal year start date
+      const match9 = ytd9Arr.find(y => Math.abs(y.startTs - ann.startTs) <= 12 * 86400000 && y.endTs < ann.ts && (ann.ts - y.endTs) <= 115 * 86400000);
+      if (match9) {
+        quarterlyMap.set(qInfo.key, { ...qInfo, val: ann.val - match9.val, filedTs: ann.filedTs, derived: true });
+      } else {
+        // Fallback: sum the 3 preceding standalone quarters within the fiscal year
+        const inFy = Array.from(quarterlyMap.values()).filter(q => q.startTs >= ann.startTs - 12 * 86400000 && q.ts < ann.ts - 30 * 86400000);
+        if (inFy.length === 3) {
+          const sum3 = inFy.reduce((acc, q) => acc + q.val, 0);
+          quarterlyMap.set(qInfo.key, { ...qInfo, val: ann.val - sum3, filedTs: ann.filedTs, derived: true });
+        }
+      }
+    }
+  }
+
+  return { quarterlyMap, annualMap };
+}
+
+async function fetchFundamentalsWall(rawSymbol) {
+  const clean = rawSymbol.toUpperCase().trim().replace('.IS', '').replace('-USD', '');
+  const resolved = resolveSymbol(rawSymbol.toUpperCase().trim());
+  const isBist = resolved.endsWith('.IS') || rawSymbol.endsWith('.IS');
+
+  const cacheKey = resolved;
+  const cached = fundamentalsWallCache.get(cacheKey);
+  if (cached && (Date.now() - cached.fetchedAt) < 15 * 60 * 1000) {
+    return cached.payload;
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const sixYearsAgoSec = nowSec - (6 * 365 * 24 * 60 * 60);
+
+  // 1. Always fetch Yahoo 5Y weekly prices + summary metadata + Yahoo fundamentals-timeseries
+  const { crumb, cookie } = await getYahooCrumbAndCookie();
+  const weeklyUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(resolved)}?interval=1wk&range=5y`;
+  const summaryUrl = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(resolved)}?crumb=${encodeURIComponent(crumb || '')}&modules=price,defaultKeyStatistics,financialData,summaryDetail`;
+
+  const tsMetricList = [
+    'quarterlyTotalRevenue', 'annualTotalRevenue',
+    'quarterlyGrossProfit', 'annualGrossProfit',
+    'quarterlyOperatingIncome', 'annualOperatingIncome',
+    'quarterlyNetIncome', 'annualNetIncome',
+    'quarterlyDilutedEPS', 'annualDilutedEPS',
+    'quarterlyOperatingCashFlow', 'annualOperatingCashFlow',
+    'quarterlyFreeCashFlow', 'annualFreeCashFlow',
+    'quarterlyCapitalExpenditure', 'annualCapitalExpenditure',
+    'quarterlyInventory', 'annualInventory',
+    'quarterlyCashCashEquivalentsAndShortTermInvestments', 'annualCashCashEquivalentsAndShortTermInvestments',
+    'quarterlyCashAndCashEquivalents', 'annualCashAndCashEquivalents',
+    'quarterlyTotalDebt', 'annualTotalDebt',
+    'quarterlyStockholdersEquity', 'annualStockholdersEquity',
+    'quarterlyResearchAndDevelopment', 'annualResearchAndDevelopment',
+    'quarterlySellingGeneralAndAdministration', 'annualSellingGeneralAndAdministration',
+    'quarterlyDilutedAverageShares', 'annualDilutedAverageShares'
+  ].join(',');
+
+  const yahooTsUrl = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(resolved)}?type=${tsMetricList}&period1=${sixYearsAgoSec}&period2=${nowSec}`;
+
+  const [weeklyResp, summaryResp, yahooTsResp, secCik] = await Promise.all([
+    fetch(weeklyUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } }).then(r => r.ok ? r.json() : null).catch(() => null),
+    crumb ? fetch(summaryUrl, { headers: { 'User-Agent': 'Mozilla/5.0', 'Cookie': cookie } }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null),
+    fetch(yahooTsUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } }).then(r => r.ok ? r.json() : null).catch(() => null),
+    !isBist ? getSecCikForTicker(clean) : Promise.resolve(null)
+  ]);
+
+  // 2. Fetch SEC EDGAR CompanyFacts if US stock has a CIK
+  let secFacts = null;
+  if (secCik) {
+    try {
+      const secResp = await fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${secCik}.json`, { headers: SEC_HEADERS });
+      if (secResp.ok) {
+        const secJson = await secResp.json();
+        secFacts = secJson?.facts || null;
+      }
+    } catch (e) {}
+  }
+
+  // Extract metadata
+  const wMeta = weeklyResp?.chart?.result?.[0]?.meta || {};
+  const qRes = summaryResp?.quoteSummary?.result?.[0] || {};
+  const currency = isBist ? 'TRY' : (wMeta.currency || qRes.price?.currency || 'USD');
+  const companyName = qRes.price?.longName || qRes.price?.shortName || wMeta.longName || wMeta.shortName || clean;
+  const instOwnershipPct = qRes.defaultKeyStatistics?.heldPercentInstitutions?.raw != null
+    ? Number((qRes.defaultKeyStatistics.heldPercentInstitutions.raw * 100).toFixed(1))
+    : null;
+  const currentPrice = wMeta.regularMarketPrice || qRes.price?.regularMarketPrice?.raw || null;
+
+  // Build weekly price series for historical P/E ratio
+  const wTimes = weeklyResp?.chart?.result?.[0]?.timestamp || [];
+  const wCloses = weeklyResp?.chart?.result?.[0]?.indicators?.quote?.[0]?.close || [];
+  const weeklyPrices = [];
+  for (let i = 0; i < wTimes.length; i++) {
+    const c = wCloses[i];
+    if (typeof c === 'number' && !isNaN(c) && c > 0) {
+      weeklyPrices.push({ ts: wTimes[i] * 1000, date: new Date(wTimes[i] * 1000).toISOString().slice(0, 10), price: c });
+    }
+  }
+
+  // Helper to assemble unified period rows (for either 'quarterly' or 'annual')
+  const buildFromSec = (mode) => {
+    if (!secFacts) return null;
+    const mapProp = mode === 'quarterly' ? 'quarterlyMap' : 'annualMap';
+
+    const revS = extractSecSeries(secFacts, ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueGoodsNet'])[mapProp];
+    const gpS = extractSecSeries(secFacts, ['GrossProfit'])[mapProp];
+    const costS = extractSecSeries(secFacts, ['CostOfGoodsAndServicesSold', 'CostOfRevenue', 'CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization'])[mapProp];
+    const opIncS = extractSecSeries(secFacts, ['OperatingIncomeLoss'])[mapProp];
+    const netS = extractSecSeries(secFacts, ['NetIncomeLoss', 'ProfitLoss'])[mapProp];
+    const epsS = extractSecSeries(secFacts, ['EarningsPerShareDiluted', 'EarningsPerShareBasic'], ['USD/shares', 'USD'])[mapProp];
+    const ocfS = extractSecSeries(secFacts, ['NetCashProvidedByUsedInOperatingActivities'])[mapProp];
+    const capexS = extractSecSeries(secFacts, ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets', 'CapitalExpendituresIncurredButNotYetPaid'])[mapProp];
+    const invS = extractSecSeries(secFacts, ['InventoryNet', 'Inventories', 'InventoryFinishedGoods'], ['USD'], true)[mapProp];
+    const cashS = extractSecSeries(secFacts, ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsAndShortTermInvestments'], ['USD'], true)[mapProp];
+    const stiS = extractSecSeries(secFacts, ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'], ['USD'], true)[mapProp];
+    const ltDebtS = extractSecSeries(secFacts, ['LongTermDebtNoncurrent', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligations'], ['USD'], true)[mapProp];
+    const stDebtS = extractSecSeries(secFacts, ['ShortTermBorrowings', 'LongTermDebtCurrent', 'DebtCurrent', 'CommercialPaper'], ['USD'], true)[mapProp];
+    const eqS = extractSecSeries(secFacts, ['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'], ['USD'], true)[mapProp];
+    const rndS = extractSecSeries(secFacts, ['ResearchAndDevelopmentExpense', 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost'])[mapProp];
+    const sgaS = extractSecSeries(secFacts, ['SellingGeneralAndAdministrativeExpense', 'GeneralAndAdministrativeExpense'])[mapProp];
+    const shS = extractSecSeries(secFacts, ['WeightedAverageNumberOfDilutedSharesOutstanding', 'CommonStockSharesOutstanding'], ['shares'], false)[mapProp];
+    const shInstS = extractSecSeries(secFacts, ['CommonStockSharesOutstanding', 'EntityCommonStockSharesOutstanding'], ['shares'], true)[mapProp];
+
+    const allKeysMap = new Map();
+    [revS, netS, opIncS, epsS].forEach(m => {
+      for (const [k, v] of m.entries()) {
+        if (!allKeysMap.has(k) || v.ts > allKeysMap.get(k).ts) {
+          allKeysMap.set(k, { key: k, label: v.label, ts: v.ts, dateStr: v.dateStr });
+        }
+      }
+    });
+
+    const sortedPeriods = Array.from(allKeysMap.values())
+      .sort((a, b) => a.ts - b.ts)
+      .slice(mode === 'quarterly' ? -16 : -8);
+
+    if (sortedPeriods.length < 4) return null;
+
+    return sortedPeriods.map(p => {
+      const k = p.key;
+      const rev = revS.get(k)?.val ?? null;
+      const cost = costS.get(k)?.val ?? null;
+      const gp = gpS.get(k)?.val ?? (rev != null && cost != null ? rev - cost : null);
+      const opInc = opIncS.get(k)?.val ?? null;
+      const net = netS.get(k)?.val ?? null;
+      const eps = epsS.get(k)?.val ?? null;
+      const ocf = ocfS.get(k)?.val ?? null;
+      const capex = capexS.get(k)?.val ?? null;
+      const fcf = (ocf != null && capex != null) ? (ocf - Math.abs(capex)) : null;
+      const inv = invS.get(k)?.val ?? null;
+      const cashBase = cashS.get(k)?.val ?? null;
+      const stiVal = stiS.get(k)?.val ?? 0;
+      const cash = cashBase != null ? (cashBase + stiVal) : null;
+      const ltDebt = ltDebtS.get(k)?.val ?? null;
+      const stDebt = stDebtS.get(k)?.val ?? 0;
+      const debt = ltDebt != null ? (ltDebt + stDebt) : (stDebt > 0 ? stDebt : null);
+      const equity = eqS.get(k)?.val ?? null;
+      const rnd = rndS.get(k)?.val ?? null;
+      const sga = sgaS.get(k)?.val ?? null;
+      const shares = shS.get(k)?.val ?? shInstS.get(k)?.val ?? null;
+
+      return {
+        key: k,
+        label: p.label,
+        ts: p.ts,
+        dateStr: p.dateStr,
+        revenue: rev,
+        grossProfit: gp,
+        operatingIncome: opInc,
+        netIncome: net,
+        eps,
+        ocf,
+        fcf,
+        inventory: inv,
+        cash,
+        debt,
+        equity,
+        rnd,
+        sga,
+        shares
+      };
+    });
+  };
+
+  const buildFromYahoo = (mode) => {
+    const tsResults = yahooTsResp?.timeseries?.result || [];
+    const prefix = mode === 'quarterly' ? 'quarterly' : 'annual';
+    const byDate = {};
+
+    for (const series of tsResults) {
+      const typeName = series?.meta?.type?.[0];
+      if (!typeName || !typeName.startsWith(prefix)) continue;
+      const arr = series[typeName] || [];
+      for (const pt of arr) {
+        if (!pt?.asOfDate || pt?.reportedValue?.raw == null) continue;
+        const dt = new Date(pt.asOfDate);
+        if (isNaN(dt.getTime())) continue;
+        const key = mode === 'quarterly'
+          ? `${dt.getFullYear()}-Q${Math.floor(dt.getMonth() / 3) + 1}`
+          : String(dt.getFullYear());
+        const label = mode === 'quarterly'
+          ? `Q${Math.floor(dt.getMonth() / 3) + 1} ${String(dt.getFullYear()).slice(-2)}`
+          : `FY${String(dt.getFullYear()).slice(-2)}`;
+        if (!byDate[key]) byDate[key] = { key, label, ts: dt.getTime(), dateStr: pt.asOfDate };
+        byDate[key][typeName.slice(prefix.length)] = pt.reportedValue.raw;
+      }
+    }
+
+    const rows = Object.values(byDate)
+      .filter(r => r.TotalRevenue != null || r.NetIncome != null)
+      .sort((a, b) => a.ts - b.ts)
+      .slice(mode === 'quarterly' ? -16 : -8);
+
+    return rows.map(r => {
+      const fcfVal = r.FreeCashFlow != null
+        ? r.FreeCashFlow
+        : (r.OperatingCashFlow != null && r.CapitalExpenditure != null ? (r.OperatingCashFlow - Math.abs(r.CapitalExpenditure)) : null);
+      return {
+        key: r.key,
+        label: r.label,
+        ts: r.ts,
+        dateStr: r.dateStr,
+        revenue: r.TotalRevenue ?? null,
+        grossProfit: r.GrossProfit ?? null,
+        operatingIncome: r.OperatingIncome ?? null,
+        netIncome: r.NetIncome ?? null,
+        eps: r.DilutedEPS ?? (r.NetIncome != null && r.DilutedAverageShares > 0 ? Number((r.NetIncome / r.DilutedAverageShares).toFixed(2)) : null),
+        ocf: r.OperatingCashFlow ?? null,
+        fcf: fcfVal,
+        inventory: r.Inventory ?? null,
+        cash: r.CashCashEquivalentsAndShortTermInvestments ?? r.CashAndCashEquivalents ?? null,
+        debt: r.TotalDebt ?? null,
+        equity: r.StockholdersEquity ?? null,
+        rnd: r.ResearchAndDevelopment ?? null,
+        sga: r.SellingGeneralAndAdministration ?? null,
+        shares: r.DilutedAverageShares ?? null
+      };
+    });
+  };
+
+  // Enrich rows with derived ratios: Gross Margin %, Op Margin %, Rev/Inv x, ROIC Pre-Tax %
+  const enrichPeriodRows = (rows, mode) => {
+    const mult = mode === 'quarterly' ? 4 : 1;
+    return rows.map((r, idx) => {
+      const grossMarginPct = (r.revenue && r.revenue > 0 && r.grossProfit != null)
+        ? Number(((r.grossProfit / r.revenue) * 100).toFixed(2))
+        : null;
+      const operatingMarginPct = (r.revenue && r.revenue > 0 && r.operatingIncome != null)
+        ? Number(((r.operatingIncome / r.revenue) * 100).toFixed(2))
+        : null;
+
+      // Trailing 4Q sum helper for TTM ratios
+      let ttmRev = r.revenue != null ? r.revenue * mult : null;
+      let ttmOpInc = r.operatingIncome != null ? r.operatingIncome * mult : null;
+      if (mode === 'quarterly' && idx >= 3) {
+        const w4 = rows.slice(idx - 3, idx + 1);
+        if (w4.every(x => x.revenue != null)) ttmRev = w4.reduce((a, x) => a + x.revenue, 0);
+        if (w4.every(x => x.operatingIncome != null)) ttmOpInc = w4.reduce((a, x) => a + x.operatingIncome, 0);
+      }
+
+      const revToInventory = (ttmRev != null && r.inventory && r.inventory > 0)
+        ? Number((ttmRev / r.inventory).toFixed(2))
+        : null;
+
+      let roicPct = null;
+      if (ttmOpInc != null && r.equity != null) {
+        const investedCap = (r.debt || 0) + r.equity - (r.cash || 0);
+        if (investedCap > Math.abs(ttmOpInc) * 0.2 && investedCap > 0) {
+          roicPct = Number(Math.max(-80, Math.min(180, (ttmOpInc / investedCap) * 100)).toFixed(2));
+        }
+      }
+
+      return {
+        ...r,
+        grossMarginPct,
+        operatingMarginPct,
+        revToInventory,
+        roicPct
+      };
+    });
+  };
+
+  // Build Quarterly & Annual datasets (prefer SEC EDGAR for US when it has >= 6 quarters; merge/fallback Yahoo!)
+  const secQ = buildFromSec('quarterly');
+  const yQ = buildFromYahoo('quarterly');
+  const secA = buildFromSec('annual');
+  const yA = buildFromYahoo('annual');
+
+  const usedSecQ = secQ && secQ.length >= Math.max(6, yQ.length);
+  const usedSecA = secA && secA.length >= Math.max(4, yA.length);
+
+  // Merge latest Yahoo quarter onto SEC if Yahoo has a fresher quarter or missing balance sheet fields
+  let rawQuarterly = usedSecQ ? secQ : yQ;
+  if (usedSecQ && yQ.length > 0) {
+    const yMap = new Map(yQ.map(r => [r.key, r]));
+    rawQuarterly = rawQuarterly.map(r => {
+      const yr = yMap.get(r.key);
+      if (!yr) return r;
+      return {
+        ...r,
+        revenue: r.revenue ?? yr.revenue,
+        grossProfit: r.grossProfit ?? yr.grossProfit,
+        operatingIncome: r.operatingIncome ?? yr.operatingIncome,
+        netIncome: r.netIncome ?? yr.netIncome,
+        eps: r.eps ?? yr.eps,
+        ocf: r.ocf ?? yr.ocf,
+        fcf: r.fcf ?? yr.fcf,
+        inventory: r.inventory ?? yr.inventory,
+        cash: r.cash ?? yr.cash,
+        debt: r.debt ?? yr.debt,
+        equity: r.equity ?? yr.equity,
+        rnd: r.rnd ?? yr.rnd,
+        sga: r.sga ?? yr.sga,
+        shares: r.shares ?? yr.shares
+      };
+    });
+  }
+
+  const quarterly = enrichPeriodRows(rawQuarterly, 'quarterly');
+  const annual = enrichPeriodRows(usedSecA ? secA : yA, 'annual');
+
+  // Build Historical P/E Ratio Line Series (Weekly Price / TTM Diluted EPS)
+  const peSeries = [];
+  if (weeklyPrices.length > 0 && quarterly.length >= 4) {
+    // Pre-compute TTM EPS milestones
+    const ttmEpsMilestones = [];
+    for (let i = 3; i < quarterly.length; i++) {
+      const w4 = quarterly.slice(i - 3, i + 1);
+      if (w4.every(x => x.eps != null)) {
+        const ttmEps = w4.reduce((a, x) => a + x.eps, 0);
+        ttmEpsMilestones.push({ ts: quarterly[i].ts, ttmEps });
+      }
+    }
+    if (ttmEpsMilestones.length > 0) {
+      const firstTs = ttmEpsMilestones[0].ts;
+      const step = Math.max(1, Math.floor(weeklyPrices.length / 90));
+      for (let i = 0; i < weeklyPrices.length; i += step) {
+        const wp = weeklyPrices[i];
+        if (wp.ts < firstTs) continue;
+        let activeEps = ttmEpsMilestones[0].ttmEps;
+        for (const m of ttmEpsMilestones) {
+          if (m.ts <= wp.ts) activeEps = m.ttmEps;
+          else break;
+        }
+        if (Math.abs(activeEps) >= 0.05) {
+          const rawPe = wp.price / activeEps;
+          const clampedPe = Number(Math.max(-120, Math.min(220, rawPe)).toFixed(2));
+          const dt = new Date(wp.ts);
+          const lbl = dt.toLocaleDateString('tr-TR', { month: 'short', year: '2-digit' });
+          peSeries.push({ label: lbl, date: wp.date, pe: clampedPe });
+        }
+      }
+    }
+  } else if (weeklyPrices.length > 0 && annual.length >= 1) {
+    // Fallback for stocks with fewer quarters (e.g. some BIST tickers): use Annual EPS
+    const annEps = annual.filter(x => x.eps != null && Math.abs(x.eps) >= 0.05);
+    if (annEps.length > 0) {
+      const step = Math.max(1, Math.floor(weeklyPrices.length / 75));
+      for (let i = 0; i < weeklyPrices.length; i += step) {
+        const wp = weeklyPrices[i];
+        let activeEps = annEps[0].eps;
+        for (const m of annEps) {
+          if (m.ts <= wp.ts) activeEps = m.eps;
+        }
+        const clampedPe = Number(Math.max(-100, Math.min(180, wp.price / activeEps)).toFixed(2));
+        const dt = new Date(wp.ts);
+        peSeries.push({ label: dt.toLocaleDateString('tr-TR', { month: 'short', year: '2-digit' }), date: wp.date, pe: clampedPe });
+      }
+    }
+  }
+
+  const payload = {
+    symbol: clean,
+    resolvedSymbol: resolved,
+    companyName,
+    currency,
+    currentPrice,
+    instOwnershipPct,
+    source: usedSecQ ? 'SEC EDGAR XBRL + Yahoo Finance' : 'Yahoo Finance Canlı Bilanço',
+    quarterly,
+    annual,
+    peSeries
+  };
+
+  fundamentalsWallCache.set(cacheKey, { payload, fetchedAt: Date.now() });
+  return payload;
+}
+
 async function fetchStockFundamentals(rawSymbol) {
   const clean = rawSymbol.toUpperCase().trim().replace('.IS', '').replace('-USD', '');
   const resolved = resolveSymbol(rawSymbol.toUpperCase().trim());
@@ -1684,6 +2203,18 @@ export default async function handler(req, res) {
         topHedgePairs,
         timestamp: Date.now()
       });
+    } catch (err) {
+      return res.status(500).json({ status: 'error', message: err.message });
+    }
+  }
+
+  // Handle 12-Chart Fundamentals Wall (SEC EDGAR XBRL 16-20Q for US + Yahoo fundamentals-timeseries for BIST/Global)
+  if (type === 'fundamentals_wall') {
+    const rawSym = String(req.query.symbol || 'MU').trim().toUpperCase();
+    try {
+      const wallData = await fetchFundamentalsWall(rawSym);
+      res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
+      return res.status(200).json({ status: 'success', symbol: rawSym, data: wallData });
     } catch (err) {
       return res.status(500).json({ status: 'error', message: err.message });
     }

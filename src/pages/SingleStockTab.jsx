@@ -8,6 +8,7 @@ import potentialData from '../data/potentialStocksData.json';
 import { getHealthColorTheme } from './RiskRadarTab';
 import { searchCatalog } from './ProChartTab';
 import { evaluateStockConstraints, isBistTicker } from '../data/sectorConfig';
+import FundamentalsWall from '../components/FundamentalsWall';
 
 ChartJS.register(...registerables);
 
@@ -457,6 +458,7 @@ const TICKER_ALIAS_MAP = {
 };
 
 export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
+  const [stockViewMode, setStockViewMode] = useState('analysis'); // 'analysis' | 'wall'
   const { 
     currentCurrency, 
     usdtry, 
@@ -2572,7 +2574,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
     // MAG7
     'NVDA', 'MSFT', 'AAPL', 'AMZN', 'GOOGL', 'META', 'TSLA',
     // Global & US Giants
-    'AMD', 'ORCL', 'LLY', 'AVGO', 'TSM', 'ASML', 'XOM', 'CVX', 'BRK-B', 'JPM', 'QCOM', 'CSCO',
+    'MU', 'BE', 'AMD', 'ORCL', 'LLY', 'AVGO', 'TSM', 'ASML', 'XOM', 'CVX', 'BRK-B', 'JPM', 'QCOM', 'CSCO',
     // BIST 30 Leaders
     'THYAO', 'ASELS', 'BIMAS', 'KCHOL', 'TUPRS', 'FROTO', 'SISE', 'SAHOL', 'AKBNK', 'GARAN', 'ISCTR', 'EREGL', 'AGHOL', 'PGSUS'
   ];
@@ -2866,6 +2868,59 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
         </div>
       </div>
 
+      {/* Mode Switcher: 360° DCF Cockpit vs 12-Chart Fundamentals Wall */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
+          marginBottom: 14,
+          padding: '8px 12px',
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border)',
+          borderRadius: 8
+        }}
+      >
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`chip-btn ${stockViewMode === 'analysis' ? 'active' : ''}`}
+            onClick={() => setStockViewMode('analysis')}
+            style={{ padding: '7px 14px', fontSize: 11.5, fontWeight: 800 }}
+          >
+            <Target size={14} />
+            <span>🎯 DCF & 360° Analiz Kokpiti</span>
+          </button>
+          <button
+            type="button"
+            className={`chip-btn ${stockViewMode === 'wall' ? 'active' : ''}`}
+            onClick={() => setStockViewMode('wall')}
+            style={{
+              padding: '7px 14px',
+              fontSize: 11.5,
+              fontWeight: 800,
+              borderColor: stockViewMode === 'wall' ? 'var(--cyan)' : 'rgba(59, 130, 246, 0.35)'
+            }}
+          >
+            <BarChart3 size={14} />
+            <span>📊 12&apos;li Bilanço Duvarı (Fundamentals)</span>
+            <span className="nav-badge emerald" style={{ fontSize: 8.5, padding: '1px 6px' }}>
+              SEC + BIST
+            </span>
+          </button>
+        </div>
+
+        <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+          Seçili Hisse: <strong className="mono" style={{ color: 'var(--cyan)' }}>{currentTicker}</strong>
+        </span>
+      </div>
+
+      {stockViewMode === 'wall' ? (
+        <FundamentalsWall ticker={currentTicker} />
+      ) : (
+        <>
       {/* Active Stock Overview & 5-Pillar Scorecard */}
       <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border)', marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
@@ -4829,6 +4884,8 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
         </div>
 
       </div>
+        </>
+      )}
     </div>
   );
 }
