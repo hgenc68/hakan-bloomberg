@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import NativeProChart from '../components/NativeProChart';
+import VolumeDepthLadder from '../components/VolumeDepthLadder';
 import { db } from '../firebase';
 import { doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { 
@@ -685,6 +686,7 @@ export default function ProChartTab({ onOpenAddModal, onOpenSellModal, selectedT
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [hideHud, setHideHud] = useState(false);
   const [showFibModal, setShowFibModal] = useState(false);
+  const [showVolumeLadder, setShowVolumeLadder] = useState(false);
   const [copiedFib, setCopiedFib] = useState(false);
 
   // Live Crypto Quotes Polling (Guarantees non-zero % changes for all crypto & indices)
@@ -1759,6 +1761,27 @@ export default function ProChartTab({ onOpenAddModal, onOpenSellModal, selectedT
             </span>
           </div>
 
+          {/* 🪜 Kademe & Hacim Profili (VPVR) Toggle Button */}
+          <button
+            type="button"
+            onClick={() => setShowVolumeLadder(prev => !prev)}
+            className={`chip-btn ${showVolumeLadder ? 'active' : ''}`}
+            style={{
+              fontSize: 10,
+              padding: '4px 9px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              borderColor: showVolumeLadder ? 'var(--emerald)' : 'rgba(16, 185, 129, 0.4)',
+              color: showVolumeLadder ? 'var(--emerald)' : 'var(--emerald)',
+              fontWeight: 800
+            }}
+            title="16 Kademeli Gerçekleşmiş Hacim Dağılımı & Alıcı/Satıcı Baskısı (Ücretsiz VPVR + CVD)"
+          >
+            <Layers size={12} />
+            <span>🪜 Kademe & Hacim {showVolumeLadder ? '(Açık)' : ''}</span>
+          </button>
+
           {/* 📐 EMA 50 & Auto Fib Pine Script Modal Button */}
           <button
             type="button"
@@ -2612,6 +2635,13 @@ export default function ProChartTab({ onOpenAddModal, onOpenSellModal, selectedT
       </div>
 
       {/* 📐 PINE SCRIPT MODAL: EMA 50 & AUTO FIBONACCI */}
+      {/* 🪜 16-LEVEL EXECUTED VOLUME PROFILE & INTRADAY CVD LADDER */}
+      {showVolumeLadder && (
+        <div style={{ marginTop: 12 }}>
+          <VolumeDepthLadder ticker={cleanActiveTicker} compact={true} />
+        </div>
+      )}
+
       {showFibModal && (
         <div 
           style={{

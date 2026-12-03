@@ -9,6 +9,7 @@ import { getHealthColorTheme } from './RiskRadarTab';
 import { searchCatalog } from './ProChartTab';
 import { evaluateStockConstraints, isBistTicker } from '../data/sectorConfig';
 import FundamentalsWall from '../components/FundamentalsWall';
+import VolumeDepthLadder from '../components/VolumeDepthLadder';
 
 ChartJS.register(...registerables);
 
@@ -2910,6 +2911,23 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
               SEC + BIST
             </span>
           </button>
+          <button
+            type="button"
+            className={`chip-btn ${stockViewMode === 'volume_ladder' ? 'active' : ''}`}
+            onClick={() => setStockViewMode('volume_ladder')}
+            style={{
+              padding: '7px 14px',
+              fontSize: 11.5,
+              fontWeight: 800,
+              borderColor: stockViewMode === 'volume_ladder' ? 'var(--emerald)' : 'rgba(16, 185, 129, 0.35)'
+            }}
+          >
+            <Layers size={14} />
+            <span>🪜 Kademe & Hacim Dağılımı (VPVR)</span>
+            <span className="nav-badge cyan" style={{ fontSize: 8.5, padding: '1px 6px' }}>
+              16 KADEME
+            </span>
+          </button>
         </div>
 
         <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
@@ -2919,6 +2937,8 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
 
       {stockViewMode === 'wall' ? (
         <FundamentalsWall ticker={currentTicker} />
+      ) : stockViewMode === 'volume_ladder' ? (
+        <VolumeDepthLadder ticker={currentTicker} />
       ) : (
         <>
       {/* Active Stock Overview & 5-Pillar Scorecard */}

@@ -1688,6 +1688,276 @@ async function fetchFundamentalsWall(rawSymbol) {
   return payload;
 }
 
+// ============================================================================
+// REAL EXECUTED VOLUME PROFILE (16-LEVEL KADEME LADDER) + INTRADAY CVD ENGINE
+// ============================================================================
+async function fetchVolumeProfile(rawSymbol, rangeParam = '5d') {
+  const clean = rawSymbol.toUpperCase().trim().replace('.IS', '').replace('-USD', '');
+  const resolved = resolveSymbol(rawSymbol.toUpperCase().trim());
+  const isBist = resolved.endsWith('.IS') || rawSymbol.endsWith('.IS');
+
+  // Map requested window to optimal Yahoo intraday/daily resolution
+  let yRange = '5d';
+  let yInterval = '5m';
+  let windowLabel = 'Son 5 İş Günü (5dk Mum)';
+  if (rangeParam === '1d') {
+    yRange = '1d';
+    yInterval = '5m';
+    windowLabel = 'Gün İçi Canlı (5dk Mum)';
+  } else if (rangeParam === '1mo') {
+    yRange = '1mo';
+    yInterval = '60m';
+    windowLabel = 'Son 1 Ay (Saatlik Mum)';
+  } else if (rangeParam === '3mo') {
+    yRange = '3mo';
+    yInterval = '1d';
+    windowLabel = 'Son 3 Ay (Günlük Mum)';
+  }
+
+  const fetchCandlesForRange = async (r, intv) => {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(resolved)}?interval=${intv}&range=${r}`;
+    const resp = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' } });
+    if (!resp.ok) return null;
+    const j = await resp.json();
+    const resObj = j?.chart?.result?.[0];
+    if (!resObj) return null;
+    const meta = resObj.meta || {};
+    const times = resObj.timestamp || [];
+    const q = resObj.indicators?.quote?.[0] || {};
+    const candles = [];
+    for (let i = 0; i < times.length; i++) {
+      const o = q.open?.[i];
+      const h = q.high?.[i];
+      const l = q.low?.[i];
+      const c = q.close?.[i];
+      const v = q.volume?.[i] ?? 0;
+      if (typeof h === 'number' && typeof l === 'number' && typeof c === 'number' && h > 0 && l > 0 && c > 0) {
+        candles.push({
+          ts: times[i] * 1000,
+          open: typeof o === 'number' && o > 0 ? o : c,
+          high: h,
+          low: l,
+          close: c,
+          volume: typeof v === 'number' && !isNaN(v) && v >= 0 ? v : 0
+        });
+      }
+    }
+    return { meta, candles };
+  };
+
+  let fetched = await fetchCandlesForRange(yRange, yInterval);
+  // If 1d is closed/empty (e.g. weekend or pre-open), smoothly fall back to 5d 5m
+  if (!fetched || fetched.candles.length < 4) {
+    fetched = await fetchCandlesForRange('5d', '15m');
+    if (rangeParam === '1d') windowLabel = 'Son Seans / 5 Gün (15dk Mum)';
+  }
+  if (!fetched || fetched.candles.length === 0) {
+    throw new Error(`${clean} için hacim/mum verisi bulunamadı`);
+  }
+
+  const { meta, candles } = fetched;
+  const currency = isBist ? 'TRY' : (meta.currency || 'USD');
+  const currentPrice = Number(meta.regularMarketPrice || candles[candles.length - 1].close);
+  const prevClose = Number(meta.chartPreviousClose || meta.previousClose || candles[0].open);
+  const changePct = prevClose > 0 ? Number((((currentPrice - prevClose) / prevClose) * 100).toFixed(2)) : 0;
+
+  let minLow = Infinity;
+  let maxHigh = -Infinity;
+  candles.forEach(c => {
+    if (c.low < minLow) minLow = c.low;
+    if (c.high > maxHigh) maxHigh = c.high;
+  });
+  if (maxHigh <= minLow) {
+    maxHigh = minLow * 1.01;
+  }
+
+  const NUM_BINS = 16;
+  const binSize = (maxHigh - minLow) / NUM_BINS;
+  const bins = Array.from({ length: NUM_BINS }, (_, i) => ({
+    index: i,
+    low: minLow + i * binSize,
+    high: minLow + (i + 1) * binSize,
+    mid: minLow + (i + 0.5) * binSize,
+    buyVol: 0,
+    sellVol: 0,
+    totalVol: 0,
+    turnover: 0
+  }));
+
+  let totalBuyVol = 0;
+  let totalSellVol = 0;
+  let totalBuyTurnover = 0;
+  let totalSellTurnover = 0;
+  let runningCvd = 0;
+  const cvdSeries = [];
+
+  for (const c of candles) {
+    const vol = c.volume;
+    // Close-location institutional buying pressure estimate
+    let buyRatio = 0.5;
+    if (c.high > c.low) {
+      buyRatio = Math.max(0.12, Math.min(0.88, (c.close - c.low) / (c.high - c.low)));
+    } else if (c.close > c.open) {
+      buyRatio = 0.7;
+    } else if (c.close < c.open) {
+      buyRatio = 0.3;
+    }
+
+    const bVol = vol * buyRatio;
+    const sVol = vol * (1 - buyRatio);
+    const typicalPrice = (c.high + c.low + c.close) / 3;
+
+    totalBuyVol += bVol;
+    totalSellVol += sVol;
+    totalBuyTurnover += bVol * typicalPrice;
+    totalSellTurnover += sVol * typicalPrice;
+
+    runningCvd += (bVol - sVol);
+    cvdSeries.push({
+      ts: c.ts,
+      price: Number(c.close.toFixed(2)),
+      cvd: Math.round(runningCvd)
+    });
+
+    // Distribute candle volume across overlapped price levels
+    const startIdx = Math.max(0, Math.min(NUM_BINS - 1, Math.floor((c.low - minLow) / binSize)));
+    const endIdx = Math.max(0, Math.min(NUM_BINS - 1, Math.floor((c.high - minLow) / binSize)));
+    const touchedCount = (endIdx - startIdx) + 1;
+    const bPerBin = bVol / touchedCount;
+    const sPerBin = sVol / touchedCount;
+
+    for (let idx = startIdx; idx <= endIdx; idx++) {
+      bins[idx].buyVol += bPerBin;
+      bins[idx].sellVol += sPerBin;
+      bins[idx].totalVol += (bPerBin + sPerBin);
+      bins[idx].turnover += (bPerBin + sPerBin) * bins[idx].mid;
+    }
+  }
+
+  const totalVol = totalBuyVol + totalSellVol;
+  const buyPct = totalVol > 0 ? Number(((totalBuyVol / totalVol) * 100).toFixed(1)) : 50;
+  const sellPct = Number((100 - buyPct).toFixed(1));
+  const netDeltaVol = Math.round(totalBuyVol - totalSellVol);
+  const netDeltaTurnover = Math.round(totalBuyTurnover - totalSellTurnover);
+
+  // Locate POC (Point of Control)
+  let pocIdx = 0;
+  let maxBinVol = -1;
+  bins.forEach((b, idx) => {
+    if (b.totalVol > maxBinVol) {
+      maxBinVol = b.totalVol;
+      pocIdx = idx;
+    }
+  });
+  const pocPrice = Number(bins[pocIdx].mid.toFixed(2));
+
+  // Compute 70% Value Area (expanding outward from POC)
+  let vaLowIdx = pocIdx;
+  let vaHighIdx = pocIdx;
+  let vaVol = bins[pocIdx].totalVol;
+  const targetVaVol = totalVol * 0.70;
+  while (vaVol < targetVaVol && (vaLowIdx > 0 || vaHighIdx < NUM_BINS - 1)) {
+    const downVol = vaLowIdx > 0 ? bins[vaLowIdx - 1].totalVol : -1;
+    const upVol = vaHighIdx < NUM_BINS - 1 ? bins[vaHighIdx + 1].totalVol : -1;
+    if (upVol >= downVol && vaHighIdx < NUM_BINS - 1) {
+      vaHighIdx++;
+      vaVol += bins[vaHighIdx].totalVol;
+    } else if (vaLowIdx > 0) {
+      vaLowIdx--;
+      vaVol += bins[vaLowIdx].totalVol;
+    } else {
+      break;
+    }
+  }
+
+  const valPrice = Number(bins[vaLowIdx].low.toFixed(2));
+  const vahPrice = Number(bins[vaHighIdx].high.toFixed(2));
+  const currentBinIdx = Math.max(0, Math.min(NUM_BINS - 1, Math.floor((currentPrice - minLow) / binSize)));
+
+  // Format ladder sorted High -> Low (classic BIST Depth / Kademe order)
+  const levels = bins
+    .map((b, idx) => ({
+      index: idx,
+      low: Number(b.low.toFixed(2)),
+      high: Number(b.high.toFixed(2)),
+      mid: Number(b.mid.toFixed(2)),
+      buyVol: Math.round(b.buyVol),
+      sellVol: Math.round(b.sellVol),
+      totalVol: Math.round(b.totalVol),
+      netDelta: Math.round(b.buyVol - b.sellVol),
+      turnover: Math.round(b.turnover),
+      shareOfMaxPct: maxBinVol > 0 ? Number(((b.totalVol / maxBinVol) * 100).toFixed(1)) : 0,
+      buySharePct: b.totalVol > 0 ? Number(((b.buyVol / b.totalVol) * 100).toFixed(1)) : 50,
+      isPoc: idx === pocIdx,
+      inValueArea: idx >= vaLowIdx && idx <= vaHighIdx,
+      isCurrent: idx === currentBinIdx
+    }))
+    .reverse();
+
+  // Compact CVD curve (max 48 points for crisp sparkline)
+  const cvdStep = Math.max(1, Math.floor(cvdSeries.length / 48));
+  const compactCvd = cvdSeries.filter((_, i) => i % cvdStep === 0 || i === cvdSeries.length - 1);
+
+  // Algorithmic Board Diagnosis
+  let signal = {
+    code: 'NEUTRAL',
+    label: '⚖️ Dengeli Tahta / Yön Arayışı',
+    color: 'var(--gold)',
+    desc: `Alıcılar (%${buyPct}) ile satıcılar (%${sellPct}) dengede. Ana maliyet duvarı (${pocPrice}) etrafında konsolidasyon izleniyor.`
+  };
+  if (buyPct >= 56 && currentPrice >= pocPrice) {
+    signal = {
+      code: 'STRONG_BUY',
+      label: '🟢 Güçlü Alıcı Baskısı & Destek Üstü',
+      color: 'var(--emerald)',
+      desc: `Alım ağırlığı (%${buyPct}) belirgin üstün ve fiyat en yoğun kurumsal maliyet kademesinin (${pocPrice}) üzerinde tutunuyor.`
+    };
+  } else if (buyPct >= 55 && currentPrice < pocPrice) {
+    signal = {
+      code: 'ACCUMULATION',
+      label: '🟢 Alttan Sessiz Toplama (Birikim)',
+      color: 'var(--emerald)',
+      desc: `Fiyat ana duvarın (${pocPrice}) altında olsa da hacmin %${buyPct}'i alıcı tarafında gerçekleşiyor; tepki potansiyeli birikiyor.`
+    };
+  } else if (sellPct >= 56 && currentPrice <= pocPrice) {
+    signal = {
+      code: 'DISTRIBUTION',
+      label: '🔴 Satıcı Baskısı & Duvar Altı Zayıflık',
+      color: 'var(--red)',
+      desc: `Satış hacmi (%${sellPct}) baskın ve fiyat ana maliyet kademesinin (${pocPrice}) altında; yukarı tepkilerde ${pocPrice} ilk direnç olabilir.`
+    };
+  } else if (sellPct >= 55 && currentPrice > pocPrice) {
+    signal = {
+      code: 'PROFIT_TAKING',
+      label: '🟠 Yükselişte Kâr Realizasyonu',
+      color: 'var(--gold)',
+      desc: `Fiyat ana duvar (${pocPrice}) üzerinde kalsa da gerçekleşen hacimde satıcılar (%${sellPct}) hafif önde; ${pocPrice} desteği takip edilmeli.`
+    };
+  }
+
+  return {
+    symbol: clean,
+    resolvedSymbol: resolved,
+    currency,
+    currentPrice: Number(currentPrice.toFixed(2)),
+    changePct,
+    windowLabel,
+    candlesAnalyzed: candles.length,
+    totalVol: Math.round(totalVol),
+    totalTurnover: Math.round(totalBuyTurnover + totalSellTurnover),
+    buyPct,
+    sellPct,
+    netDeltaVol,
+    netDeltaTurnover,
+    pocPrice,
+    valPrice,
+    vahPrice,
+    signal,
+    levels,
+    cvdSeries: compactCvd
+  };
+}
+
 async function fetchStockFundamentals(rawSymbol) {
   const clean = rawSymbol.toUpperCase().trim().replace('.IS', '').replace('-USD', '');
   const resolved = resolveSymbol(rawSymbol.toUpperCase().trim());
@@ -2215,6 +2485,19 @@ export default async function handler(req, res) {
       const wallData = await fetchFundamentalsWall(rawSym);
       res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
       return res.status(200).json({ status: 'success', symbol: rawSym, data: wallData });
+    } catch (err) {
+      return res.status(500).json({ status: 'error', message: err.message });
+    }
+  }
+
+  // Handle Free & Legal Real Executed Volume Profile (16-Level Kademe Ladder) + Intraday CVD
+  if (type === 'volume_profile') {
+    const rawSym = String(req.query.symbol || 'TUPRS.IS').trim().toUpperCase();
+    const rangeParam = String(req.query.range || '5d').toLowerCase();
+    try {
+      const vpData = await fetchVolumeProfile(rawSym, rangeParam);
+      res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=60');
+      return res.status(200).json({ status: 'success', symbol: rawSym, data: vpData });
     } catch (err) {
       return res.status(500).json({ status: 'error', message: err.message });
     }
