@@ -146,69 +146,16 @@ export default function FundamentalsWall({ ticker }) {
     const latestOpEx = (getLatestNonNull(sgaRaw) || 0) + (getLatestNonNull(rndRaw) || 0);
 
     return [
-      {
-        id: 'revenue',
-        title: 'Revenue (Hasılat)',
-        headline: formatCompactMoney(getLatestNonNull(revRaw), sym),
-        badge: calcYoY(revRaw, periodMode),
-        badgeSuffix: '% YoY',
-        subtitle: moneyScale.unitLabel,
-        type: 'bar',
-        labels,
-        datasets: [
-          { label: 'Hasılat', data: scaleArr(revRaw), backgroundColor: '#3b82f6', borderRadius: 2 }
-        ],
-        yFormat: (v) => `${v}${moneyScale.suffix}`
-      },
-      {
-        id: 'eps',
-        title: 'Earnings per share (EPS)',
-        headline: getLatestNonNull(epsRaw) != null ? `${sym}${Number(getLatestNonNull(epsRaw)).toFixed(2)}` : '—',
-        badge: calcYoY(epsRaw, periodMode),
-        badgeSuffix: '% YoY',
-        subtitle: `${wallData?.currency || 'USD'} / hisse (Seyreltilmiş)`,
-        type: 'bar',
-        labels,
-        datasets: [
-          { label: 'Diluted EPS', data: epsRaw, backgroundColor: '#a855f7', borderRadius: 2 }
-        ],
-        yFormat: (v) => `${sym}${v}`
-      },
-      {
-        id: 'gross_margin',
-        title: 'Gross Margin (Brüt Marj)',
-        headline: getLatestNonNull(gmRaw) != null ? `%${Number(getLatestNonNull(gmRaw)).toFixed(2)}` : '—',
-        badge: calcPointDiffYoY(gmRaw, periodMode),
-        badgeSuffix: 'p YoY',
-        subtitle: 'Yüzde (%)',
-        type: 'bar',
-        labels,
-        datasets: [
-          { label: 'Brüt Marj', data: gmRaw, backgroundColor: '#22c55e', borderRadius: 2 }
-        ],
-        yFormat: (v) => `%${v}`
-      },
-      {
-        id: 'operating_margin',
-        title: 'Operating Margin (Faaliyet)',
-        headline: getLatestNonNull(omRaw) != null ? `%${Number(getLatestNonNull(omRaw)).toFixed(2)}` : '—',
-        badge: calcPointDiffYoY(omRaw, periodMode),
-        badgeSuffix: 'p YoY',
-        subtitle: 'Yüzde (%)',
-        type: 'bar',
-        labels,
-        datasets: [
-          { label: 'Faaliyet Marjı', data: omRaw, backgroundColor: '#818cf8', borderRadius: 2 }
-        ],
-        yFormat: (v) => `%${v}`
-      },
+      // 🥇 TIER 1 (#1 - #4): HAYATİ ÇEKİRDEK — Nakit, Büyüme, Fiyatlama Gücü, Sermaye Kalitesi
       {
         id: 'cash_flow',
-        title: 'Cash flow (OCF & FCF)',
+        rank: 1,
+        tier: 1,
+        title: 'Cash Flow (OCF & FCF)',
         headline: `FCF: ${formatCompactMoney(getLatestNonNull(fcfRaw), sym)}`,
         badge: calcYoY(fcfRaw, periodMode),
         badgeSuffix: '% YoY',
-        subtitle: moneyScale.unitLabel,
+        subtitle: `Gerçek nakit makinesi mi? • ${moneyScale.unitLabel}`,
         type: 'bar',
         labels,
         datasets: [
@@ -218,26 +165,46 @@ export default function FundamentalsWall({ ticker }) {
         yFormat: (v) => `${v}${moneyScale.suffix}`
       },
       {
-        id: 'rev_inventory',
-        title: 'Revenue / Inventory (Stok Devri)',
-        headline: getLatestNonNull(revInvRaw) != null ? `${Number(getLatestNonNull(revInvRaw)).toFixed(2)}x` : '—',
-        badge: calcYoY(revInvRaw, periodMode),
+        id: 'revenue',
+        rank: 2,
+        tier: 1,
+        title: 'Revenue (Hasılat / Ciro)',
+        headline: formatCompactMoney(getLatestNonNull(revRaw), sym),
+        badge: calcYoY(revRaw, periodMode),
         badgeSuffix: '% YoY',
-        subtitle: 'Çarpan (x) — TTM Satış / Stok',
+        subtitle: `Büyümenin ana yakıtı • ${moneyScale.unitLabel}`,
         type: 'bar',
         labels,
         datasets: [
-          { label: 'Satış / Stok', data: revInvRaw, backgroundColor: '#ef4444', borderRadius: 2 }
+          { label: 'Hasılat', data: scaleArr(revRaw), backgroundColor: '#3b82f6', borderRadius: 2 }
         ],
-        yFormat: (v) => `${v}x`
+        yFormat: (v) => `${v}${moneyScale.suffix}`
+      },
+      {
+        id: 'gross_margin',
+        rank: 3,
+        tier: 1,
+        title: 'Gross Margin (Brüt Marj)',
+        headline: getLatestNonNull(gmRaw) != null ? `%${Number(getLatestNonNull(gmRaw)).toFixed(2)}` : '—',
+        badge: calcPointDiffYoY(gmRaw, periodMode),
+        badgeSuffix: 'p YoY',
+        subtitle: 'Fiyatlama gücü & Moat (Yükseliş = Güçlü dönüş)',
+        type: 'bar',
+        labels,
+        datasets: [
+          { label: 'Brüt Marj', data: gmRaw, backgroundColor: '#22c55e', borderRadius: 2 }
+        ],
+        yFormat: (v) => `%${v}`
       },
       {
         id: 'roic',
-        title: 'ROIC (Vergi Öncesi)',
+        rank: 4,
+        tier: 1,
+        title: 'ROIC (Sermaye Getirisi)',
         headline: getLatestNonNull(roicRaw) != null ? `%${Number(getLatestNonNull(roicRaw)).toFixed(2)}` : '—',
         badge: calcPointDiffYoY(roicRaw, periodMode),
         badgeSuffix: 'p YoY',
-        subtitle: 'Yüzde (%) — TTM Yatırılan Sermaye Getirisi',
+        subtitle: 'Şirket sermayeyi ne kadar verimli katlıyor? (%15+ Yıldız)',
         type: 'bar',
         labels,
         datasets: [
@@ -245,12 +212,65 @@ export default function FundamentalsWall({ ticker }) {
         ],
         yFormat: (v) => `%${v}`
       },
+
+      // 🥈 TIER 2 (#5 - #8): BİLANÇO SAĞLIĞI, KÂRLILIK & DEĞERLEME
+      {
+        id: 'cash_debt',
+        rank: 5,
+        tier: 2,
+        title: 'Cash & Debt (Nakit vs Borç)',
+        headline: `Nakit: ${formatCompactMoney(getLatestNonNull(cashRaw), sym)}`,
+        badge: null,
+        extraTag: `Borç: ${formatCompactMoney(getLatestNonNull(debtRaw), sym)}`,
+        subtitle: `Bilanço zırhı (Nakit > Borç = 1. Halka Kale) • ${moneyScale.unitLabel}`,
+        type: 'bar',
+        labels,
+        datasets: [
+          { label: 'Nakit & Benzeri', data: scaleArr(cashRaw), backgroundColor: '#22c55e', borderRadius: 2 },
+          { label: 'Toplam Borç', data: scaleArr(debtRaw), backgroundColor: '#ec4899', borderRadius: 2 }
+        ],
+        yFormat: (v) => `${v}${moneyScale.suffix}`
+      },
+      {
+        id: 'eps',
+        rank: 6,
+        tier: 2,
+        title: 'Earnings per Share (EPS)',
+        headline: getLatestNonNull(epsRaw) != null ? `${sym}${Number(getLatestNonNull(epsRaw)).toFixed(2)}` : '—',
+        badge: calcYoY(epsRaw, periodMode),
+        badgeSuffix: '% YoY',
+        subtitle: `Hisse fiyatını uzun vadede sürükleyen ana motor (${wallData?.currency || 'USD'})`,
+        type: 'bar',
+        labels,
+        datasets: [
+          { label: 'Diluted EPS', data: epsRaw, backgroundColor: '#a855f7', borderRadius: 2 }
+        ],
+        yFormat: (v) => `${sym}${v}`
+      },
+      {
+        id: 'operating_margin',
+        rank: 7,
+        tier: 2,
+        title: 'Operating Margin (Faaliyet)',
+        headline: getLatestNonNull(omRaw) != null ? `%${Number(getLatestNonNull(omRaw)).toFixed(2)}` : '—',
+        badge: calcPointDiffYoY(omRaw, periodMode),
+        badgeSuffix: 'p YoY',
+        subtitle: 'Gider kontrolü & ölçek ekonomisi (%)',
+        type: 'bar',
+        labels,
+        datasets: [
+          { label: 'Faaliyet Marjı', data: omRaw, backgroundColor: '#818cf8', borderRadius: 2 }
+        ],
+        yFormat: (v) => `%${v}`
+      },
       {
         id: 'pe_ratio',
+        rank: 8,
+        tier: 2,
         title: 'P/E Ratio (Tarihsel F/K)',
         headline: latestPe != null ? `${Number(latestPe).toFixed(2)}x` : '—',
         badge: null,
-        subtitle: 'Çarpan (x) — Son 12 Ay Kazanç Bazlı (5Y)',
+        subtitle: 'Kendi 5Y tarihine göre ucuz mu, pahalı mı? (TTM x)',
         type: 'line',
         labels: pePoints.map(p => p.label),
         datasets: [
@@ -268,13 +288,17 @@ export default function FundamentalsWall({ ticker }) {
         ],
         yFormat: (v) => `${v}x`
       },
+
+      // 🥉 TIER 3 (#9 - #12): DERİNLİK, VERİMLİLİK & HİSSEDAR DOSTLUĞU
       {
         id: 'net_income',
+        rank: 9,
+        tier: 3,
         title: 'Net Income (Net Kâr)',
         headline: formatCompactMoney(getLatestNonNull(netRaw), sym),
         badge: calcYoY(netRaw, periodMode),
         badgeSuffix: '% YoY',
-        subtitle: moneyScale.unitLabel,
+        subtitle: `Vergi & faiz sonrası nihai dip toplam • ${moneyScale.unitLabel}`,
         type: 'bar',
         labels,
         datasets: [
@@ -283,26 +307,47 @@ export default function FundamentalsWall({ ticker }) {
         yFormat: (v) => `${v}${moneyScale.suffix}`
       },
       {
-        id: 'cash_debt',
-        title: 'Cash & Debt (Nakit vs Borç)',
-        headline: `Nakit: ${formatCompactMoney(getLatestNonNull(cashRaw), sym)}`,
-        badge: null,
-        extraTag: `Borç: ${formatCompactMoney(getLatestNonNull(debtRaw), sym)}`,
-        subtitle: moneyScale.unitLabel,
+        id: 'shares',
+        rank: 10,
+        tier: 3,
+        title: 'Dolaşımdaki Lot (Geri Alım)',
+        headline: formatShares(getLatestNonNull(sharesRaw)),
+        badge: calcYoY(sharesRaw, periodMode),
+        badgeSuffix: '% YoY',
+        invertBadgeColor: true, // fewer shares = buyback = positive (green)!
+        extraTag: wallData?.instOwnershipPct != null ? `Kurumsal: %${wallData.instOwnershipPct}` : null,
+        subtitle: 'Düşüş = Hissedar dostu geri alım • Artış = Seyrelme',
         type: 'bar',
         labels,
         datasets: [
-          { label: 'Nakit & Benzeri', data: scaleArr(cashRaw), backgroundColor: '#22c55e', borderRadius: 2 },
-          { label: 'Toplam Borç', data: scaleArr(debtRaw), backgroundColor: '#ec4899', borderRadius: 2 }
+          { label: 'Dolaşımdaki Hisse (M)', data: scaleArr(sharesRaw, 1e6), backgroundColor: '#14b8a6', borderRadius: 2 }
         ],
-        yFormat: (v) => `${v}${moneyScale.suffix}`
+        yFormat: (v) => `${v}M`
+      },
+      {
+        id: 'rev_inventory',
+        rank: 11,
+        tier: 3,
+        title: 'Revenue / Inventory (Stok Devri)',
+        headline: getLatestNonNull(revInvRaw) != null ? `${Number(getLatestNonNull(revInvRaw)).toFixed(2)}x` : '—',
+        badge: calcYoY(revInvRaw, periodMode),
+        badgeSuffix: '% YoY',
+        subtitle: 'Çip/sanayide talep hızı (Yükseliş = Stoklar hızla eriyor)',
+        type: 'bar',
+        labels,
+        datasets: [
+          { label: 'Satış / Stok', data: revInvRaw, backgroundColor: '#ef4444', borderRadius: 2 }
+        ],
+        yFormat: (v) => `${v}x`
       },
       {
         id: 'opex',
+        rank: 12,
+        tier: 3,
         title: 'Operating Expenses (SG&A vs R&D)',
         headline: latestOpEx > 0 ? formatCompactMoney(latestOpEx, sym) : '—',
         badge: null,
-        subtitle: moneyScale.unitLabel,
+        subtitle: `Geleceğe Ar-Ge (R&D) mi, genel gider mi? • ${moneyScale.unitLabel}`,
         type: 'bar',
         labels,
         datasets: [
@@ -310,22 +355,6 @@ export default function FundamentalsWall({ ticker }) {
           { label: 'R&D (Ar-Ge)', data: scaleArr(rndRaw), backgroundColor: '#ef4444', borderRadius: 2 }
         ],
         yFormat: (v) => `${v}${moneyScale.suffix}`
-      },
-      {
-        id: 'shares',
-        title: 'Dolaşımdaki Lot (Geri Alım / Seyrelme)',
-        headline: formatShares(getLatestNonNull(sharesRaw)),
-        badge: calcYoY(sharesRaw, periodMode),
-        badgeSuffix: '% YoY',
-        invertBadgeColor: true, // fewer shares = buyback = positive (green)!
-        extraTag: wallData?.instOwnershipPct != null ? `Kurumsal: %${wallData.instOwnershipPct}` : null,
-        subtitle: 'Milyon Hisse (Düşüş = Hisse Geri Alımı)',
-        type: 'bar',
-        labels,
-        datasets: [
-          { label: 'Dolaşımdaki Hisse (M)', data: scaleArr(sharesRaw, 1e6), backgroundColor: '#14b8a6', borderRadius: 2 }
-        ],
-        yFormat: (v) => `${v}M`
       }
     ];
   }, [rows, labels, sym, moneyScale, periodMode, wallData]);
@@ -527,62 +556,112 @@ export default function FundamentalsWall({ ticker }) {
           ⚠️ {error || `${ticker} için yeterli çeyreklik bilanço geçmişi bulunamadı (ETF/Kripto varlıklarda şirket bilançosu yer almaz).`}
         </div>
       ) : viewMode === 'charts' ? (
-        /* 4 x 3 = 12-CHART INSTITUTIONAL FUNDAMENTALS GRID */
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
-            gap: 12
-          }}
-        >
-          {chartCards.map(card => {
-            const hasData = card.datasets.some(ds => Array.isArray(ds.data) && ds.data.some(v => v != null));
-            const isBadgeGood = card.badge != null
-              ? (card.invertBadgeColor ? card.badge <= 0 : card.badge >= 0)
-              : true;
+        /* 4 x 3 = 12-CHART INSTITUTIONAL FUNDAMENTALS GRID (PRIORITY ORDERED #1 -> #12) */
+        <>
+          {/* Priority Reading Guide Strip */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              padding: '7px 12px',
+              borderRadius: 6,
+              background: 'var(--bg-card-hover)',
+              border: '1px solid var(--border)',
+              fontSize: 10.5
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, color: 'var(--text-bright)' }}>Okuma Önceliği:</span>
+              <span style={{ color: 'var(--emerald)', fontWeight: 700 }}>
+                🥇 #1–#4 Hayati Çekirdek <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>(Nakit, Ciro, Brüt Marj, ROIC)</span>
+              </span>
+              <span style={{ color: 'var(--cyan)', fontWeight: 700 }}>
+                🥈 #5–#8 Sağlık & Değerleme <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>(Nakit/Borç, EPS, Faaliyet Marjı, F/K)</span>
+              </span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>
+                🥉 #9–#12 Derinlik & Teyit <span style={{ fontWeight: 500 }}>(Net Kâr, Geri Alım, Stok, Ar-Ge)</span>
+              </span>
+            </div>
+          </div>
 
-            return (
-              <div
-                key={card.id}
-                className="card"
-                style={{
-                  padding: '12px 14px',
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 8,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  height: 245
-                }}
-              >
-                {/* Card Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, marginBottom: 6 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-bright)' }}>
-                        {card.title}
-                      </span>
-                      <span className="mono" style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--cyan)' }}>
-                        {card.headline}
-                      </span>
-                      {card.badge != null && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+              gap: 12
+            }}
+          >
+            {chartCards.map(card => {
+              const hasData = card.datasets.some(ds => Array.isArray(ds.data) && ds.data.some(v => v != null));
+              const isBadgeGood = card.badge != null
+                ? (card.invertBadgeColor ? card.badge <= 0 : card.badge >= 0)
+                : true;
+              const tierStyle = card.tier === 1
+                ? { bg: 'rgba(16, 185, 129, 0.14)', color: 'var(--emerald)', border: 'rgba(16, 185, 129, 0.35)' }
+                : card.tier === 2
+                  ? { bg: 'rgba(2, 132, 199, 0.14)', color: 'var(--cyan)', border: 'rgba(2, 132, 199, 0.35)' }
+                  : { bg: 'var(--bg-card-hover)', color: 'var(--text-muted)', border: 'var(--border)' };
+
+              return (
+                <div
+                  key={card.id}
+                  className="card"
+                  style={{
+                    padding: '12px 14px',
+                    background: 'var(--bg-card)',
+                    border: `1px solid ${card.tier === 1 ? 'rgba(16, 185, 129, 0.28)' : 'var(--border)'}`,
+                    borderRadius: 8,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    height: 248
+                  }}
+                >
+                  {/* Card Header */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, marginBottom: 6 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                         <span
                           className="mono"
                           style={{
                             fontSize: 9.5,
-                            fontWeight: 800,
-                            color: isBadgeGood ? 'var(--emerald)' : 'var(--red)'
+                            fontWeight: 900,
+                            padding: '1px 5px',
+                            borderRadius: 4,
+                            background: tierStyle.bg,
+                            color: tierStyle.color,
+                            border: `1px solid ${tierStyle.border}`,
+                            lineHeight: 1.3
                           }}
                         >
-                          {card.badge >= 0 ? '+' : ''}{card.badge}{card.badgeSuffix}
+                          #{card.rank}
                         </span>
-                      )}
-                      {card.extraTag && (
-                        <span className="mono" style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}>
-                          • {card.extraTag}
+                        <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-bright)' }}>
+                          {card.title}
                         </span>
-                      )}
-                    </div>
+                        <span className="mono" style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--cyan)' }}>
+                          {card.headline}
+                        </span>
+                        {card.badge != null && (
+                          <span
+                            className="mono"
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: 800,
+                              color: isBadgeGood ? 'var(--emerald)' : 'var(--red)'
+                            }}
+                          >
+                            {card.badge >= 0 ? '+' : ''}{card.badge}{card.badgeSuffix}
+                          </span>
+                        )}
+                        {card.extraTag && (
+                          <span className="mono" style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                            • {card.extraTag}
+                          </span>
+                        )}
+                      </div>
                     <div style={{ fontSize: 9.5, color: 'var(--text-muted)', marginTop: 1 }}>
                       {card.subtitle}
                     </div>
@@ -636,7 +715,8 @@ export default function FundamentalsWall({ ticker }) {
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       ) : (
         /* INSTITUTIONAL TABULAR VIEW */
         <div
