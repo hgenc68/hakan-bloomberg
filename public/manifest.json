@@ -1,0 +1,18 @@
+{
+  "name": "Hakan Genç Cep CIO & Bloomberg Terminal",
+  "short_name": "Cep CIO",
+  "description": "Kişisel Günlük CIO Pusulası, Canlı Portföy K/Z ve Piyasa Özeti",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06080e",
+  "theme_color": "#06080e",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,9 +1,10 @@
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import Header from './components/Header';
 import Navigation from './components/Navigation';
 import Sidebar from './components/Sidebar';
 import ErrorBoundary from './components/ErrorBoundary';
+import MobileCompanionView from './components/MobileCompanionView';
 
 import { Chart as ChartJS, registerables } from 'chart.js';
 ChartJS.register(...registerables);
@@ -61,6 +62,38 @@ import ThesisJournalModal from './components/ThesisJournalModal';
 function MainTerminal() {
   const { activeTab, setActiveTab, setLastNavigatedFrom, loading, toast } = useApp();
 
+  // Automatic Mobile & Tablet Companion detection (<= 900px or ?mobile=1)
+  const [isMobileViewport, setIsMobileViewport] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth <= 900 || window.location.search.includes('mobile=1');
+  });
+  const [forceDesktop, setForceDesktop] = useState(() => {
+    try {
+      return sessionStorage.getItem('bloomberg_force_desktop') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const onResize = () => {
+      const mobileParam = window.location.search.includes('mobile=1');
+      setIsMobileViewport(window.innerWidth <= 900 || mobileParam);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const handleSwitchToDesktop = () => {
+    setForceDesktop(true);
+    try { sessionStorage.setItem('bloomberg_force_desktop', '1'); } catch {}
+  };
+
+  const handleSwitchToMobile = () => {
+    setForceDesktop(false);
+    try { sessionStorage.removeItem('bloomberg_force_desktop'); } catch {}
+  };
+
   // Sidebar collapse state
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -104,8 +137,31 @@ function MainTerminal() {
     );
   }
 
+  if (isMobileViewport && !forceDesktop) {
+    return (
+      <>
+        {toast && (
+          <div className="terminal-toast">
+            <span className="toast-icon">{toast.icon}</span>
+            <span className="toast-msg">{toast.message}</span>
+          </div>
+        )}
+        <MobileCompanionView onSwitchToDesktop={handleSwitchToDesktop} />
+      </>
+    );
+  }
+
   return (
     <div className="terminal-container">
+      {isMobileViewport && forceDesktop && (
+        <button
+          type="button"
+          className="mobile-return-fab"
+          onClick={handleSwitchToMobile}
+        >
+          📱 Cep CIO Moduna Dön
+        </button>
+      )}
       {/* Toast Notification */}
       {toast && (
         <div className="terminal-toast">
