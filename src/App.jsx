@@ -41,7 +41,7 @@ const ShieldTab = safeLazy(() => import('./pages/ShieldTab'));
 const TradeLedgerTab = safeLazy(() => import('./pages/TradeLedgerTab'));
 const ManageTab = safeLazy(() => import('./pages/ManageTab'));
 const PotentialStocksTab = safeLazy(() => import('./pages/PotentialStocksTab'));
-const BroadcastStudioTab = safeLazy(() => import('./pages/BroadcastStudioTab'));
+const DailyBulletinTab = safeLazy(() => import('./pages/DailyBulletinTab'));
 const FundXRayTab = safeLazy(() => import('./pages/FundXRayTab'));
 const CapitalFlowTab = safeLazy(() => import('./pages/CapitalFlowTab'));
 
@@ -60,19 +60,6 @@ import ThesisJournalModal from './components/ThesisJournalModal';
 
 function MainTerminal() {
   const { activeTab, setActiveTab, setLastNavigatedFrom, loading, toast } = useApp();
-
-  // Standalone OBS Pop-out Mode (Clean 16:9 Presentation for OBS Window Capture)
-  const isObsPopout = typeof window !== 'undefined' && window.location.search.includes('obs_popout=1');
-
-  if (isObsPopout) {
-    return (
-      <div style={{ width: '100vw', height: '100vh', margin: 0, padding: 0, background: '#040711', overflow: 'hidden' }}>
-        <Suspense fallback={<div style={{ color: '#fff', padding: 20 }}>Yayın Stüdyosu Yükleniyor...</div>}>
-          <BroadcastStudioTab isObsPopout={true} />
-        </Suspense>
-      </div>
-    );
-  }
 
   // Sidebar collapse state
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -160,7 +147,21 @@ function MainTerminal() {
               />
             )}
 
-            {activeTab === 'broadcast_studio' && <BroadcastStudioTab />}
+            {(activeTab === 'daily_bulletin' || activeTab === 'broadcast_studio') && (
+              <DailyBulletinTab
+                onSelectStock={(ticker) => {
+                  if (setLastNavigatedFrom) {
+                    setLastNavigatedFrom({
+                      tab: 'daily_bulletin',
+                      label: 'Günlük Bülten'
+                    });
+                  }
+                  setSelectedStockTicker(ticker);
+                  setActiveTab('single_stock');
+                }}
+                onOpenAlertsModal={(ticker) => setShowAlertsModal(ticker || true)}
+              />
+            )}
 
             {activeTab === 'fund_xray' && (
               <FundXRayTab 
