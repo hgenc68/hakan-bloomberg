@@ -14,14 +14,9 @@ import {
   TrendingDown,
   Bell,
   ShieldCheck,
-  ShieldAlert,
   Calendar,
-  Pin,
-  PinOff,
   Plus,
   Trash2,
-  ExternalLink,
-  Search,
   BookOpen,
   CheckCircle2,
   Circle,
@@ -32,9 +27,13 @@ import {
   Globe,
   Activity,
   Flame,
-  AlertTriangle,
-  MessageSquare,
-  X
+  Compass,
+  ArrowRight,
+  Edit3,
+  Save,
+  X,
+  Target,
+  Zap
 } from 'lucide-react';
 
 // --- Formatting & Helper Utilities ---
@@ -85,39 +84,6 @@ const formatRelativeTimeTr = (dateInput) => {
   return `${diffDays} gün önce`;
 };
 
-const isClickbaitQuestion = (title = '') => {
-  const t = String(title || '').trim();
-  if (!t) return false;
-  if (/\?\s*$/.test(t) || t.includes('?')) return true;
-  return (
-    /\b(neden|niye|niçin)\s+(düşüyor|düştü|yükseliyor|yükseldi|geriledi|çakıldı|uçtu|ralli|değer\s+kaybetti|kazanıyor)\b/i.test(t) ||
-    /^(why|how)\s+/i.test(t)
-  );
-};
-
-const splitFactualSentences = (text = '') => {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!clean) return [];
-  return clean.split(/(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9"“])/).map(s => s.trim()).filter(Boolean);
-};
-
-const getDisplayNewsCopy = (item) => {
-  if (!item) return { headline: '', body: '' };
-  const rawTitle = (item.title || '').trim();
-  const rawSummary = (item.summary || '').trim();
-  const isQ = Boolean(item.isQuestionTitle) || isClickbaitQuestion(rawTitle);
-
-  if (isQ && rawSummary.length >= 25) {
-    const parts = splitFactualSentences(rawSummary);
-    const headline = parts[0] || rawSummary;
-    const body = parts.slice(1).join(' ');
-    return { headline, body: body || (headline !== rawSummary ? rawSummary : '') };
-  }
-
-  const cleanBody = rawSummary && rawSummary.toLowerCase() !== rawTitle.toLowerCase() ? rawSummary : '';
-  return { headline: rawTitle, body: cleanBody };
-};
-
 const fmtMoney = (val, curr = 'TRY', signed = false) => {
   const n = Number(val) || 0;
   const sym = curr === 'USD' ? '$' : '₺';
@@ -138,7 +104,7 @@ const fmtPriceSmart = (val, decimals) => {
   return n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
 };
 
-// Portfolio ticker keyword matching for personal news relevance
+// Portfolio ticker keyword matching for compact personal headlines strip
 const TICKER_SYNONYMS = {
   NVDA: ['nvidia', 'nvda', 'jensen huang', 'blackwell', 'rubin'],
   AVGO: ['broadcom', 'avgo', 'hock tan'],
@@ -159,8 +125,18 @@ const TICKER_SYNONYMS = {
   GOOGL: ['alphabet', 'google', 'googl']
 };
 
-// Baseline Macro & Portfolio Catalyst Calendar (auto-filters past events > 2 days old)
+// Baseline Macro & Portfolio Catalyst Calendar (auto-filters past events > 1 day old)
 const DEFAULT_CATALYSTS = [
+  {
+    id: 'cat_ecb_boe_dec26',
+    date: '2026-12-17',
+    time: 'TSİ 15:00 & 16:15',
+    title: 'İngiltere MB (BoE) & Avrupa MB (ECB) Faiz Kararları',
+    category: 'MAKRO KÜRESEL',
+    impact: 'KRİTİK',
+    tickers: ['DXY', 'XAUT'],
+    note: 'Her iki bankada da +25 bp faiz artışı fiyatlanıyor (BoE %4,25 • ECB %2,75). Lagarde mesajları kritik.'
+  },
   {
     id: 'cat_mu_earnings_dec26',
     date: '2026-12-17',
@@ -169,17 +145,17 @@ const DEFAULT_CATALYSTS = [
     category: 'BİLANÇO',
     impact: 'KRİTİK',
     tickers: ['MU', 'DRAM', 'NVDA'],
-    note: 'HBM3E/HBM4 talebi ve DRAM fiyatlaması hem MU hem DRAM ETF yönünü belirleyecek.'
+    note: 'Opsiyon piyasası ±%9-10 hareket fiyatlıyor. HBM arz/marj rehberliği MU, DRAM ve NVDA yönünü çizecek.'
   },
   {
-    id: 'cat_quad_witching_dec26',
+    id: 'cat_boj_quad_witching_dec26',
     date: '2026-12-18',
-    time: 'Tüm Gün / Son 1 Saat',
-    title: 'ABD Quadruple Witching (Yılın Son 4\'lü Vade Sonu)',
-    category: 'TÜREV',
+    time: 'Sabah BoJ + Akşam ABD Kapanış',
+    title: 'BoJ Faiz Kararı (%1,50) + ABD Quadruple Witching',
+    category: 'TÜREV & MAKRO',
     impact: 'KRİTİK',
     tickers: ['NVDA', 'AVGO', 'MU', 'BE'],
-    note: 'NVDA ~3,6M opsiyon kontratı + yıl sonu endeks dengelemesi. Piyasa emrinden kaçın, kapanışı izle.'
+    note: 'Japonya 30 yılın en yüksek faizi (carry trade riski) + NVDA 3,6M opsiyon vadesi aynı gün! Piyasa emrinden kaçın.'
   },
   {
     id: 'cat_us_christmas_dec26',
@@ -189,7 +165,7 @@ const DEFAULT_CATALYSTS = [
     category: 'TATİL',
     impact: 'ORTA',
     tickers: [],
-    note: 'Düşük hacimli yıl sonu "Santa Rally" penceresi başlangıcı.'
+    note: 'Vade baskısı kalktıktan sonra düşük hacimli yıl sonu "Santa Rally" penceresi.'
   },
   {
     id: 'cat_tuik_dec26',
@@ -209,7 +185,7 @@ const DEFAULT_CATALYSTS = [
     category: 'MAKRO ABD',
     impact: 'KRİTİK',
     tickers: ['NVDA', 'AVGO', 'XAUT'],
-    note: 'ABD 10Y tahvil faizi, DXY ve ons altın yönü üzerinde yüksek etki.'
+    note: 'Ocak FOMC faiz artışı beklentisi (~%80) ve DXY yönü üzerinde ana belirleyici.'
   },
   {
     id: 'cat_tcmb_ppk_jan27',
@@ -219,7 +195,7 @@ const DEFAULT_CATALYSTS = [
     category: 'MAKRO TR',
     impact: 'KRİTİK',
     tickers: ['BIST100', 'BYDNR'],
-    note: 'Yılın ilk Para Politikası Kurulu kararı ve 2027 para politikası yönlendirmesi.'
+    note: 'Aralıkta %36 pas geçildikten sonra 2027 yılının ilk para politikası kararı.'
   },
   {
     id: 'cat_fomc_jan27',
@@ -229,14 +205,14 @@ const DEFAULT_CATALYSTS = [
     category: 'MAKRO ABD',
     impact: 'KRİTİK',
     tickers: ['NVDA', 'AVGO', 'MU', 'BE', 'BTC'],
-    note: '2027 yılının ilk Fed toplantısı; likidite ve faiz rehberliği.'
+    note: 'Yeni 25 bp artış fiyatlamasının test edileceği kritik toplantı.'
   }
 ];
 
 const MOOD_OPTIONS = [
-  { id: 'calm', label: '🟢 Sakin & Disiplinli', color: 'var(--emerald)', desc: 'Plana sadık kal, veriye göre hareket et.' },
-  { id: 'cautious', label: '🟡 Temkinli İzleme', color: 'var(--gold)', desc: 'Yüksek volatilite — acele emir yok, kapanışları bekle.' },
-  { id: 'hands_off', label: '🔴 İşlem Yapma Modu', color: 'var(--red)', desc: 'Duygusal baskı / gürültü yüksek. Bugün sadece gözlem.' }
+  { id: 'calm', label: '🟢 Sakin & Disiplinli', desc: 'Plana sadık kal, veriye göre hareket et.' },
+  { id: 'cautious', label: '🟡 Temkinli İzleme', desc: 'Yüksek volatilite — acele emir yok, kapanışları bekle.' },
+  { id: 'hands_off', label: '🔴 İşlem Yapma Modu', desc: 'Duygusal baskı / gürültü yüksek. Bugün sadece gözlem.' }
 ];
 
 export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
@@ -256,42 +232,55 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
 
   const todayISO = getLocalISODate(0);
 
-  // Edition Mode: auto-select morning before 15:00, evening after 15:00
+  // Edition Mode
   const [editionMode, setEditionMode] = useState(() => (new Date().getHours() < 15 ? 'morning' : 'evening'));
   const [copiedMd, setCopiedMd] = useState(false);
 
-  // --- LIVE NEWS STATE ---
+  // Live RSS news (used silently for Portfolio-Matched Headlines Strip & Live Auto Compass Synthesis)
   const [liveNewsList, setLiveNewsList] = useState([]);
   const [isRefreshingNews, setIsRefreshingNews] = useState(false);
-  const [newsFilter, setNewsFilter] = useState('ALL'); // 'ALL' | 'PINNED' | 'PORTFOLIO' | 'TR' | 'GLOBAL' | 'MACRO'
-  const [newsSearch, setNewsSearch] = useState('');
-  const [showAddNewsForm, setShowAddNewsForm] = useState(false);
-  const [editingNoteId, setEditingNoteId] = useState(null);
-  const [customNewsForm, setCustomNewsForm] = useState({
-    title: '',
-    summary: '',
-    bucket: 'bist30',
-    sentiment: 'neutral',
-    tickers: ''
-  });
 
-  const [pinnedNews, setPinnedNews] = useState(() => {
+  // --- CLOUD A4 STRATEGIC COMPASS STATE (Firestore `daily_compass`) ---
+  const [compassDate, setCompassDate] = useState(todayISO);
+  const [compassSourcePref, setCompassSourcePref] = useState('editorial'); // 'editorial' | 'auto'
+  const [compassMap, setCompassMap] = useState(() => {
     try {
-      const raw = localStorage.getItem('bloomberg_bulletin_pinned_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {}
-    return [];
+      const raw = localStorage.getItem('bloomberg_daily_compass_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
   });
+  const [isEditingCompass, setIsEditingCompass] = useState(false);
+  const [editDraft, setEditDraft] = useState(null);
+  const [compassSaving, setCompassSaving] = useState(false);
 
-  const persistPinnedNews = useCallback((nextList) => {
-    setPinnedNews(nextList);
-    try {
-      localStorage.setItem('bloomberg_bulletin_pinned_v1', JSON.stringify(nextList));
-    } catch {}
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, 'daily_compass'),
+      (snap) => {
+        const nextMap = {};
+        snap.docs.forEach(d => {
+          nextMap[d.id] = { ...d.data(), id: d.id };
+        });
+        setCompassMap(prev => {
+          const merged = { ...prev, ...nextMap };
+          try {
+            localStorage.setItem('bloomberg_daily_compass_v1', JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
+      },
+      () => {}
+    );
+    return () => unsub();
   }, []);
+
+  const savedCompassDates = useMemo(() => {
+    return Object.keys(compassMap)
+      .filter(k => compassMap[k] && compassMap[k].editionTitle)
+      .sort((a, b) => b.localeCompare(a));
+  }, [compassMap]);
 
   // --- CUSTOM CATALYSTS ---
   const [customCatalysts, setCustomCatalysts] = useState(() => {
@@ -314,7 +303,7 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
     } catch {}
   };
 
-  // --- CLOUD DAILY INVESTOR JOURNAL (FIRESTORE `daily_bulletins`) ---
+  // --- CLOUD DAILY INVESTOR JOURNAL (Firestore `daily_bulletins`) ---
   const [selectedJournalDate, setSelectedJournalDate] = useState(todayISO);
   const [journalMap, setJournalMap] = useState(() => {
     try {
@@ -325,10 +314,9 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
     }
   });
   const [newActionText, setNewActionText] = useState('');
-  const [cloudSaveState, setCloudSaveState] = useState('synced'); // 'synced' | 'saving' | 'offline'
+  const [cloudSaveState, setCloudSaveState] = useState('synced');
   const saveTimerRef = useRef(null);
 
-  // Subscribe to Firestore `daily_bulletins` collection
   useEffect(() => {
     const unsub = onSnapshot(
       collection(db, 'daily_bulletins'),
@@ -411,17 +399,18 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
     };
   }, []);
 
-  const shiftJournalDate = (delta) => {
+  const shiftDateStr = (isoStr, delta) => {
     try {
-      const [y, m, d] = selectedJournalDate.split('-').map(Number);
+      const [y, m, d] = isoStr.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
       dt.setDate(dt.getDate() + delta);
-      const nextISO = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-      setSelectedJournalDate(nextISO);
-    } catch {}
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    } catch {
+      return isoStr;
+    }
   };
 
-  // --- FETCH LIVE NEWS ---
+  // --- FETCH LIVE NEWS (for portfolio matching & live auto synthesis) ---
   const refreshLiveNews = useCallback(async (force = false) => {
     setIsRefreshingNews(true);
     try {
@@ -446,7 +435,7 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
       fetchMarketData ? fetchMarketData(true) : Promise.resolve(),
       refreshLiveNews(true)
     ]);
-    if (showToast) showToast('Günlük bülten verileri ve canlı haberler güncellendi.', '📰');
+    if (showToast) showToast('Günlük bülten verileri güncellendi.', '📰');
   };
 
   // --- QUOTE RESOLUTION ---
@@ -569,24 +558,20 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
     const dayPLUSD = Number(portfolioSummary?.dayPLUSD) || 0;
     const dayPLPct = Number(portfolioSummary?.dayPLPct) || 0;
 
-    // Include XAUT in Gold & Defensive Shield calculation
     const xautValTRY = holdings
       .filter(h => (h.ticker || '').toUpperCase().startsWith('XAUT'))
       .reduce((acc, h) => acc + (Number(h.valTRY) || 0), 0);
     const shieldTRY = (Number(portfolioSummary?.totalLiquidTRY) || 0) + xautValTRY;
     const shieldPct = totalValTRY > 0 ? (shieldTRY / totalValTRY) * 100 : 0;
 
-    // Sort by daily % change (exclude dust < ₺250 so movers are meaningful)
     const significant = holdings.filter(h => (Number(h.valTRY) || 0) >= 250);
     const sortedByDay = [...significant].sort((a, b) => (Number(b.changePct) || 0) - (Number(a.changePct) || 0));
     const topGainers = sortedByDay.filter(h => (Number(h.changePct) || 0) > 0).slice(0, 3);
     const topLosers = [...sortedByDay].reverse().filter(h => (Number(h.changePct) || 0) < 0).slice(0, 3);
 
-    // Biggest TRY impact today
     const biggestPosImpact = [...significant].sort((a, b) => (Number(b.dayPLTRY) || 0) - (Number(a.dayPLTRY) || 0))[0] || null;
     const biggestNegImpact = [...significant].sort((a, b) => (Number(a.dayPLTRY) || 0) - (Number(b.dayPLTRY) || 0))[0] || null;
 
-    // Ticker set for matching personal news
     const tickerSet = new Set();
     holdings.forEach(h => {
       const raw = (h.ticker || '').toUpperCase().replace('.IS', '').replace('-USD', '');
@@ -625,70 +610,33 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
     [sortedAlerts]
   );
 
-  // --- PORTFOLIO-MATCHED NEWS ENGINE ---
-  const matchNewsToPortfolio = useCallback((item) => {
-    const matched = new Set();
-    const text = `${item.title || ''} ${item.summary || ''} ${(item.tickers || []).join(' ')}`.toLowerCase();
-
-    if (Array.isArray(item.tickers)) {
-      item.tickers.forEach(t => {
-        const clean = String(t).toUpperCase().replace('.IS', '').replace('-USD', '');
-        if (portfolioXRay.tickerSet.has(clean)) matched.add(clean);
-      });
-    }
-
-    portfolioXRay.tickerSet.forEach(tk => {
-      const syns = TICKER_SYNONYMS[tk] || [tk.toLowerCase()];
-      for (const kw of syns) {
-        if (kw.length >= 3 && text.includes(kw)) {
-          matched.add(tk);
-          break;
-        }
-      }
-    });
-
-    return Array.from(matched);
-  }, [portfolioXRay.tickerSet]);
-
-  const enrichedNews = useMemo(() => {
-    const pinnedIds = new Set(pinnedNews.map(p => p.id));
-    const pinnedTitles = new Set(pinnedNews.map(p => p.title));
-    const merged = [...pinnedNews];
-
+  // --- PORTFOLIO-MATCHED COMPACT HEADLINES ---
+  const portfolioMatchedNews = useMemo(() => {
+    const matchedList = [];
     liveNewsList.forEach(item => {
-      if (!pinnedIds.has(item.id) && !pinnedTitles.has(item.title)) {
-        merged.push(item);
+      const matched = new Set();
+      const text = `${item.title || ''} ${item.summary || ''} ${(item.tickers || []).join(' ')}`.toLowerCase();
+      if (Array.isArray(item.tickers)) {
+        item.tickers.forEach(t => {
+          const clean = String(t).toUpperCase().replace('.IS', '').replace('-USD', '');
+          if (portfolioXRay.tickerSet.has(clean)) matched.add(clean);
+        });
+      }
+      portfolioXRay.tickerSet.forEach(tk => {
+        const syns = TICKER_SYNONYMS[tk] || [tk.toLowerCase()];
+        for (const kw of syns) {
+          if (kw.length >= 3 && text.includes(kw)) {
+            matched.add(tk);
+            break;
+          }
+        }
+      });
+      if (matched.size > 0) {
+        matchedList.push({ ...item, portfolioMatches: Array.from(matched) });
       }
     });
-
-    return merged.map(item => ({
-      ...item,
-      isPinned: pinnedIds.has(item.id) || pinnedTitles.has(item.title),
-      portfolioMatches: matchNewsToPortfolio(item)
-    }));
-  }, [liveNewsList, pinnedNews, matchNewsToPortfolio]);
-
-  const portfolioMatchedNews = useMemo(
-    () => enrichedNews.filter(n => n.portfolioMatches.length > 0).slice(0, 5),
-    [enrichedNews]
-  );
-
-  const filteredNews = useMemo(() => {
-    const q = newsSearch.trim().toLowerCase();
-    return enrichedNews.filter(item => {
-      if (newsFilter === 'PINNED' && !item.isPinned) return false;
-      if (newsFilter === 'PORTFOLIO' && item.portfolioMatches.length === 0) return false;
-      if (newsFilter === 'TR' && item.region !== 'TR') return false;
-      if (newsFilter === 'GLOBAL' && item.region === 'TR') return false;
-      if (newsFilter === 'MACRO' && item.broadcastBucket !== 'tr_macro' && item.broadcastBucket !== 'us_politics') return false;
-
-      if (q) {
-        const hay = `${item.title || ''} ${item.summary || ''} ${item.source || ''} ${(item.tickers || []).join(' ')}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    }).slice(0, 28);
-  }, [enrichedNews, newsFilter, newsSearch]);
+    return matchedList.slice(0, 4);
+  }, [liveNewsList, portfolioXRay.tickerSet]);
 
   // --- CATALYST CALENDAR ---
   const upcomingCatalysts = useMemo(() => {
@@ -701,95 +649,197 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
       .sort((a, b) => a.daysLeft - b.daysLeft);
   }, [customCatalysts]);
 
+  // --- LIVE AUTO-SYNTHESIZED A4 COMPASS (Fallback when no Firestore editorial exists for selected date) ---
+  const liveAutoCompass = useMemo(() => {
+    const { spx, ndx, us10y, dxy, vix, brent, onsGold, bist100, usdTryQ, effectiveGram, nikkei, kospi } = marketGroups.raw;
+    const spxChg = Number(spx.changePct) || 0;
+    const ndxChg = Number(ndx.changePct) || 0;
+    const us10yVal = Number(us10y.price) || 0;
+    const dxyVal = Number(dxy.price) || 0;
+    const dxyChg = Number(dxy.changePct) || 0;
+    const vixVal = Number(vix.price) || 0;
+    const brentVal = Number(brent.price) || 0;
+    const brentChg = Number(brent.changePct) || 0;
+    const goldVal = Number(onsGold.price) || 0;
+    const goldChg = Number(onsGold.changePct) || 0;
+    const bistVal = Number(bist100.price) || 0;
+    const bistChg = Number(bist100.changePct) || 0;
+    const usdVal = Number(usdtry) || Number(usdTryQ.price) || 0;
+
+    const topGeoHeadline = liveNewsList.find(n =>
+      /petrol|oil|iran|irak|körfez|savaş|tarife|gümrük|trump|rusya|ukrayna|çin|tayvan|jeopolitik/i.test(`${n.title} ${n.summary}`)
+    );
+    const topMacroHeadline = liveNewsList.find(n =>
+      /fed|fomc|ecb|boe|boj|tcmb|faiz|enflasyon|tüfe|tahvil/i.test(`${n.title} ${n.summary}`)
+    );
+
+    const globalTone = spxChg >= 0.3 && ndxChg >= 0.3
+      ? 'Küresel risk iştahı teknoloji öncülüğünde dengeli-pozitif'
+      : spxChg <= -0.5 || ndxChg <= -0.5
+        ? 'Küresel hisse senetlerinde faiz ve likidite kaynaklı temkinli satış baskısı hâkim'
+        : 'Küresel borsalarda yön arayışı ve seçici fiyatlama öne çıkıyor';
+
+    const energyClause = Math.abs(brentChg) >= 1.2
+      ? `Brent petrolün ${fmtPct(brentChg)} hareketle $${fmtPriceSmart(brentVal, 2)} bandına yerleşmesi, enerji geçişkenliği üzerinden enflasyon ve merkez bankası fiyatlamalarını doğrudan etkiliyor.`
+      : `Brent petrol $${fmtPriceSmart(brentVal, 2)} (${fmtPct(brentChg)}) seviyesinde sakin kalarak maliyet baskısını sınırlı tutuyor.`;
+
+    const globalParagraph1 = `${globalTone}. ABD tarafında S&P 500 ${fmtPct(spxChg)}, Nasdaq ${fmtPct(ndxChg)} performans gösterirken; ABD 10 yıllık tahvil faizinin %${fmtPriceSmart(us10yVal, 2)} ve Dolar Endeksi'nin (DXY) ${fmtPriceSmart(dxyVal, 2)} (${fmtPct(dxyChg)}) bölgesinde kalması büyüme hisselerinin çarpanları üzerinde belirleyici olmaya devam ediyor. Korku endeksi VIX ${fmtPriceSmart(vixVal, 2)} seviyesinde fiyatlanıyor.`;
+
+    const globalParagraph2 = `Asya seansında Nikkei 225 ${fmtPct(nikkei.changePct)}, KOSPI ${fmtPct(kospi.changePct)} ile küresel çip ve ihracat zincirine sinyal veriyor. ${energyClause}${topGeoHeadline ? ` Gündemdeki öne çıkan başlık: "${topGeoHeadline.title}".` : ''}${topMacroHeadline ? ` Makro cephede izlenen ana tema: "${topMacroHeadline.title}".` : ''}`;
+
+    const turkeyParagraph = `Yurt içinde BIST 100 endeksi ${fmtPriceSmart(bistVal, 0)} puan (${fmtPct(bistChg)}) seviyesinde dengelenmeye çalışırken, USD/TRY kuru ₺${fmtPriceSmart(usdVal, 2)} (${fmtPct(usdTryQ.changePct)}) bandında seyrediyor. Yüksek politika faizi ve sıkı finansal koşullar seçici hisse ayrışmasını zorunlu kılıyor; borçsuz, nakit üreten ve döviz bazlı gelir yaratan şirketler görece daha dirençli kalıyor.\n\nDeğerli metallerde Ons Altın $${fmtPriceSmart(goldVal, 0)} (${fmtPct(goldChg)}) seviyesinde DXY ve jeopolitik dengeyi fiyatlarken, Gram Altın ₺${fmtPriceSmart(effectiveGram, 0)} ile portföyünüzdeki %${portfolioXRay.shieldPct.toFixed(1)}'lik savunma kalkanının ana taşıyıcısı olmaya devam ediyor.`;
+
+    const nextCat = upcomingCatalysts[0];
+
+    return {
+      date: compassDate,
+      editionTitle: `${marketRegime.label}: Likidite, Dolar Gücü ve Seçici Pozisyonlanma`,
+      themeSummary: `Piyasalar ABD tahvil getirileri (%${fmtPriceSmart(us10yVal, 2)}), DXY (${fmtPriceSmart(dxyVal, 2)}) ve enerji/jeopolitik fiyatlamalar arasında denge arıyor. Portföyünüzde %${portfolioXRay.shieldPct.toFixed(1)} altın/nakit kalkanı korunurken, alarmlar ve kapanış teyidi ana pusula olmalı.`,
+      regimeTag: marketRegime.label,
+      tags: ['Canlı Makro Sentez', `VIX ${fmtPriceSmart(vixVal, 1)}`, `DXY ${fmtPriceSmart(dxyVal, 1)}`, `Brent $${fmtPriceSmart(brentVal, 0)}`, `BIST ${fmtPct(bistChg)}`],
+      globalSection: `${globalParagraph1}\n\n${globalParagraph2}`,
+      turkeySection: turkeyParagraph,
+      causalMatrix: [
+        {
+          cause: `ABD 10Y (%${fmtPriceSmart(us10yVal, 2)}) & DXY (${fmtPriceSmart(dxyVal, 2)}, ${fmtPct(dxyChg)})`,
+          effect: dxyChg >= 0 ? 'Küresel likidite daralıyor, yüksek çarpanlı teknoloji ve gelişen piyasalarda baskı artıyor.' : 'Doların gevşemesi riskli varlıklar ve ons altın üzerindeki baskıyı hafifletiyor.',
+          impact: 'NVDA, AVGO, MU, BE gibi ABD büyüme hisselerinde destek/kapanış disiplini kritik.',
+          direction: dxyChg >= 0.25 ? 'risk' : dxyChg <= -0.25 ? 'opportunity' : 'neutral'
+        },
+        {
+          cause: `Brent Petrol ($${fmtPriceSmart(brentVal, 2)}, ${fmtPct(brentChg)}) & Jeopolitik Risk Primi`,
+          effect: brentChg >= 1 ? 'Enerji maliyetleri üzerinden enflasyon yapışkanlığı algısı güçleniyor, merkez bankaları şahin kalıyor.' : 'Enerji tarafında sakinlik dezenflasyon patikasını ve sanayi marjlarını destekliyor.',
+          impact: 'Altın (Gram + XAUT) jeopolitik sigorta görevini korur; BIST sanayi marjları izlenir.',
+          direction: brentChg >= 1.5 ? 'risk' : 'neutral'
+        },
+        {
+          cause: `BIST 100 (${fmtPriceSmart(bistVal, 0)}, ${fmtPct(bistChg)}) & Sıkı TL Likiditesi`,
+          effect: 'Yüksek mevduat/PPF getirisi yerli yatırımcıyı temkinli tutuyor; hisse bazlı bilanço kalitesi öne çıkıyor.',
+          impact: 'BYDNR pozisyonunda 13,00 TL 2-günlük stop ve 15,50 TL kademeli azaltım planına sadık kalınmalı.',
+          direction: bistChg >= 0.5 ? 'opportunity' : bistChg <= -0.8 ? 'risk' : 'neutral'
+        },
+        ...(nextCat
+          ? [{
+              cause: `Yaklaşan Katalizör: ${nextCat.title} (${nextCat.daysLeft === 0 ? 'BUGÜN' : nextCat.daysLeft === 1 ? 'YARIN' : `${nextCat.daysLeft} gün`})`,
+              effect: nextCat.note || 'Olay öncesi/sonrası volatilite ve opsiyon fiyatlamalarında sert genişleme beklenir.',
+              impact: 'Gün içi iğnelere karşı piyasa emrinden kaçın; limit emir ve günlük kapanış kuralı uygula.',
+              direction: 'risk'
+            }]
+          : [])
+      ],
+      compassRules: [
+        {
+          title: 'Kapanış Teyidi Olmadan Panik İşlem Yok',
+          detail: 'Gün içi sert iğneler özellikle yüksek volatilite dönemlerinde stop avına dönüşür; tüm kritik eşiklerde ardışık 2 günlük kapanış kuralını koru.'
+        },
+        {
+          title: 'Kalkanı Bozmadan Fırsat Bekle',
+          detail: `Portföyünüzdeki %${portfolioXRay.shieldPct.toFixed(1)} oranındaki Altın + Nakit zırhı dalgalı dönemlerde hem sermayeyi hem psikolojiyi korur; aşırı konsantrasyona girme.`
+        },
+        {
+          title: 'Alarm & Tez Disiplini',
+          detail: triggeredAlerts.length > 0
+            ? `Şu an ${triggeredAlerts.length} alarm tetiklenmiş durumda (${triggeredAlerts.map(a => a.ticker).join(', ')}). Kararı ekrana bakarak değil, önceden yazılmış çıkış planına göre ver.`
+            : 'Aktif alarmlar nöbette; yeni bir gelişme olmadıkça plan dışı alım/satım üretme.'
+        }
+      ],
+      sourceLabel: 'Canlı Dinamik Sentez',
+      isAutoGenerated: true
+    };
+  }, [marketGroups, marketRegime, portfolioXRay, liveNewsList, upcomingCatalysts, triggeredAlerts, usdtry, compassDate]);
+
+  // Resolve Active Compass (Firestore Editorial for selected date, or fallback to Live Auto)
+  const cloudEditorialForDate = compassMap[compassDate] || null;
+  const activeCompass = useMemo(() => {
+    if (compassSourcePref === 'editorial' && cloudEditorialForDate && cloudEditorialForDate.editionTitle) {
+      return { ...cloudEditorialForDate, isAutoGenerated: false };
+    }
+    return liveAutoCompass;
+  }, [compassSourcePref, cloudEditorialForDate, liveAutoCompass]);
+
+  const startEditingCompass = () => {
+    setEditDraft({
+      editionTitle: activeCompass.editionTitle || '',
+      themeSummary: activeCompass.themeSummary || '',
+      regimeTag: activeCompass.regimeTag || marketRegime.label,
+      tagsText: (activeCompass.tags || []).join(', '),
+      globalSection: activeCompass.globalSection || '',
+      turkeySection: activeCompass.turkeySection || '',
+      causalMatrix: (activeCompass.causalMatrix || []).map(r => ({ ...r })),
+      compassRules: (activeCompass.compassRules || []).map(r => ({ ...r }))
+    });
+    setIsEditingCompass(true);
+  };
+
+  const handleSaveCompassEdit = async (e) => {
+    e.preventDefault();
+    if (!editDraft || !editDraft.editionTitle.trim()) return;
+    setCompassSaving(true);
+    const payload = {
+      date: compassDate,
+      editionTitle: editDraft.editionTitle.trim(),
+      themeSummary: editDraft.themeSummary.trim(),
+      regimeTag: editDraft.regimeTag.trim() || marketRegime.label,
+      tags: editDraft.tagsText.split(',').map(s => s.trim()).filter(Boolean).slice(0, 6),
+      globalSection: editDraft.globalSection.trim(),
+      turkeySection: editDraft.turkeySection.trim(),
+      causalMatrix: editDraft.causalMatrix.filter(r => r.cause?.trim() || r.effect?.trim()),
+      compassRules: editDraft.compassRules.filter(r => r.title?.trim() || r.detail?.trim()),
+      sourceLabel: 'CIO Editöryal Pusula',
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      setCompassMap(prev => {
+        const next = { ...prev, [compassDate]: payload };
+        try { localStorage.setItem('bloomberg_daily_compass_v1', JSON.stringify(next)); } catch {}
+        return next;
+      });
+      await setDoc(doc(db, 'daily_compass', compassDate), payload, { merge: true });
+      setCompassSourcePref('editorial');
+      setIsEditingCompass(false);
+      if (showToast) showToast(`${compassDate} Stratejik Pusulası buluta kaydedildi!`, '🧭');
+    } catch {
+      if (showToast) showToast('Buluta kayıt başarısız, yerel olarak saklandı.', '⚠️');
+      setIsEditingCompass(false);
+    } finally {
+      setCompassSaving(false);
+    }
+  };
+
   // --- EXECUTIVE 3-BULLET TL;DR ---
   const executiveBullets = useMemo(() => {
     const { spx, ndx, vix, us10y, bist100, usdTryQ, effectiveGram, gramChg, nikkei, kospi } = marketGroups.raw;
     const isUSD = currentCurrency === 'USD';
 
-    // 1. Global & Asia
     const asiaAvg = ((Number(nikkei.changePct) || 0) + (Number(kospi.changePct) || 0)) / 2;
     const globalText =
       editionMode === 'morning'
-        ? `ABD kapanışı S&P 500 ${fmtPct(spx.changePct)} / Nasdaq ${fmtPct(ndx.changePct)}; sabah Asya'da Nikkei ${fmtPct(nikkei.changePct)}, KOSPI ${fmtPct(kospi.changePct)} (${asiaAvg >= 0 ? 'pozitif' : 'satıcılı'}). VIX ${fmtPriceSmart(vix.price, 2)}, ABD 10Y %${fmtPriceSmart(us10y.price, 2)}.`
-        : `Küresel cephede S&P 500 ${fmtPct(spx.changePct)}, Nasdaq ${fmtPct(ndx.changePct)} seyrediyor. ABD 10Y tahvil %${fmtPriceSmart(us10y.price, 2)}, VIX ${fmtPriceSmart(vix.price, 2)} seviyesinde fiyatlanıyor.`;
+        ? `ABD S&P 500 ${fmtPct(spx.changePct)} / Nasdaq ${fmtPct(ndx.changePct)}; Asya'da Nikkei ${fmtPct(nikkei.changePct)}, KOSPI ${fmtPct(kospi.changePct)} (${asiaAvg >= 0 ? 'pozitif' : 'temkinli'}). VIX ${fmtPriceSmart(vix.price, 2)}, ABD 10Y %${fmtPriceSmart(us10y.price, 2)}.`
+        : `Küresel cephede S&P 500 ${fmtPct(spx.changePct)}, Nasdaq ${fmtPct(ndx.changePct)}. ABD 10Y %${fmtPriceSmart(us10y.price, 2)}, VIX ${fmtPriceSmart(vix.price, 2)} seviyesinde.`;
 
-    // 2. Turkey & Shield
-    const trText = `BIST 100 ${fmtPriceSmart(bist100.price, 0)} (${fmtPct(bist100.changePct)}), USD/TRY ₺${fmtPriceSmart(usdtry || usdTryQ.price, 2)} (${fmtPct(usdTryQ.changePct)}). Gram Altın ₺${fmtPriceSmart(effectiveGram, 0)} (${fmtPct(gramChg)}) ile portföy kalkanınızı (%${portfolioXRay.shieldPct.toFixed(1)}) dengeliyor.`;
+    const trText = `BIST 100 ${fmtPriceSmart(bist100.price, 0)} (${fmtPct(bist100.changePct)}), USD/TRY ₺${fmtPriceSmart(usdtry || usdTryQ.price, 2)} (${fmtPct(usdTryQ.changePct)}). Gram Altın ₺${fmtPriceSmart(effectiveGram, 0)} (${fmtPct(gramChg)}) ile %${portfolioXRay.shieldPct.toFixed(1)} kalkanınızı dengeliyor.`;
 
-    // 3. Personal Portfolio Pulse
     const plStr = isUSD ? fmtMoney(portfolioXRay.dayPLUSD, 'USD', true) : fmtMoney(portfolioXRay.dayPLTRY, 'TRY', true);
     const moverNote = portfolioXRay.biggestPosImpact && Number(portfolioXRay.biggestPosImpact.dayPLTRY) > 0
-      ? `En güçlü destek ${portfolioXRay.biggestPosImpact.ticker} (${fmtPct(portfolioXRay.biggestPosImpact.changePct)})`
-      : 'Bugün pozitif ayrışan ağırlıklı pozisyon sınırlı';
+      ? `Destek: ${portfolioXRay.biggestPosImpact.ticker} (${fmtPct(portfolioXRay.biggestPosImpact.changePct)})`
+      : 'Artıda ağırlıklı hisse sınırlı';
     const dragNote = portfolioXRay.biggestNegImpact && Number(portfolioXRay.biggestNegImpact.dayPLTRY) < 0
-      ? `baskı kaynağı ${portfolioXRay.biggestNegImpact.ticker} (${fmtPct(portfolioXRay.biggestNegImpact.changePct)})`
+      ? `Baskı: ${portfolioXRay.biggestNegImpact.ticker} (${fmtPct(portfolioXRay.biggestNegImpact.changePct)})`
       : 'belirgin negatif baskı yok';
     const alertNote = triggeredAlerts.length > 0
-      ? ` 🚨 ${triggeredAlerts.length} alarm tetiklenmiş durumda!`
+      ? ` 🚨 ${triggeredAlerts.length} alarm tetiklendi!`
       : approachingAlerts.length > 0
-        ? ` ⚠️ ${approachingAlerts.length} alarm eşiğe yaklaşıyor (${approachingAlerts[0].ticker}).`
-        : ' Tüm alarmlar güvenli bölgede.';
-
-    const portText = `Portföyünüz bugün ${plStr} (${fmtPct(portfolioXRay.dayPLPct)}). ${moverNote}; ${dragNote}.${alertNote}`;
+        ? ` ⚠️ ${approachingAlerts[0].ticker} alarm eşiğine yakın.`
+        : ' Alarmlar güvenli bölgede.';
 
     return [
       { id: 'global', icon: Globe, label: 'KÜRESEL & MAKRO', color: 'var(--cyan)', text: globalText },
       { id: 'tr', icon: ShieldCheck, label: 'BIST & ALTIN KALKANI', color: 'var(--gold)', text: trText },
-      { id: 'port', icon: Activity, label: 'PORTFÖYÜNÜZÜN NABZI', color: portfolioXRay.dayPLTRY >= 0 ? 'var(--emerald)' : 'var(--red)', text: portText }
+      { id: 'port', icon: Activity, label: 'PORTFÖYÜNÜZÜN NABZI', color: portfolioXRay.dayPLTRY >= 0 ? 'var(--emerald)' : 'var(--red)', text: `Bugün ${plStr} (${fmtPct(portfolioXRay.dayPLPct)}). ${moverNote}; ${dragNote}.${alertNote}` }
     ];
   }, [marketGroups, editionMode, currentCurrency, usdtry, portfolioXRay, triggeredAlerts, approachingAlerts]);
 
-  // --- NEWS HANDLERS ---
-  const togglePinNews = (item) => {
-    const exists = pinnedNews.some(p => p.id === item.id || p.title === item.title);
-    if (exists) {
-      persistPinnedNews(pinnedNews.filter(p => p.id !== item.id && p.title !== item.title));
-    } else {
-      persistPinnedNews([{ ...item, pinnedAt: Date.now() }, ...pinnedNews].slice(0, 12));
-    }
-  };
-
-  const saveNewsComment = (item, commentText) => {
-    const exists = pinnedNews.some(p => p.id === item.id || p.title === item.title);
-    if (exists) {
-      persistPinnedNews(pinnedNews.map(p => (p.id === item.id || p.title === item.title ? { ...p, personalNote: commentText } : p)));
-    } else {
-      persistPinnedNews([{ ...item, personalNote: commentText, pinnedAt: Date.now() }, ...pinnedNews].slice(0, 12));
-    }
-    setEditingNoteId(null);
-  };
-
-  const handleAddCustomNews = (e) => {
-    e.preventDefault();
-    const title = customNewsForm.title.trim();
-    if (!title) return;
-    const isTR = customNewsForm.bucket === 'bist30' || customNewsForm.bucket === 'tr_macro';
-    const tickers = customNewsForm.tickers
-      .split(/[\s,;]+/)
-      .map(s => s.trim().toUpperCase())
-      .filter(Boolean)
-      .slice(0, 5);
-
-    const newItem = {
-      id: `custom_${Date.now()}`,
-      title,
-      summary: customNewsForm.summary.trim(),
-      source: 'Kişisel Not',
-      pubDate: new Date().toUTCString(),
-      timeMs: Date.now(),
-      region: isTR ? 'TR' : 'GLOBAL',
-      broadcastBucket: customNewsForm.bucket,
-      tag: isTR ? 'BIST & TR' : 'Global & ABD',
-      sentiment: customNewsForm.sentiment,
-      tickers,
-      isCustom: true
-    };
-    persistPinnedNews([newItem, ...pinnedNews].slice(0, 12));
-    setCustomNewsForm({ title: '', summary: '', bucket: customNewsForm.bucket, sentiment: 'neutral', tickers: '' });
-    setShowAddNewsForm(false);
-    if (showToast) showToast('Özel gündem maddesi bültene eklendi.', '📌');
-  };
-
+  // --- CATALYST & JOURNAL HANDLERS ---
   const handleAddCustomCatalyst = (e) => {
     e.preventDefault();
     if (!newCatalyst.title.trim() || !newCatalyst.date) return;
@@ -829,35 +879,35 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
     updateJournalEntry({ actions: nextActions }, true);
   };
 
-  // --- MARKDOWN EXPORT ---
+  // --- MARKDOWN EXPORT (Includes Full A4 Strategic Compass!) ---
   const handleCopyMarkdown = () => {
     const lines = [
-      `# 📰 Günlük Piyasa & Portföy Bülteni — ${formatTRDateLong(todayISO)}`,
-      `**Edisyon:** ${editionMode === 'morning' ? '🌅 Sabah Açılış' : '🌇 Akşam Kapanış'} | **Rejim:** ${marketRegime.label}`,
+      `# 📰 Günlük Stratejik Pusula & Portföy Bülteni — ${formatTRDateLong(compassDate)}`,
+      `**Edisyon:** ${editionMode === 'morning' ? '🌅 Sabah Açılış' : '🌇 Akşam Kapanış'} | **Rejim:** ${activeCompass.regimeTag || marketRegime.label}`,
       '',
-      '## 3 Maddede Günün Özeti',
-      ...executiveBullets.map(b => `- **${b.label}:** ${b.text}`),
+      `## 🧭 ${activeCompass.editionTitle}`,
+      activeCompass.themeSummary || '',
       '',
-      '## Portföy Özeti',
-      `- **Toplam Değer:** ${fmtMoney(portfolioXRay.totalValTRY, 'TRY')} (${fmtMoney(portfolioXRay.totalValUSD, 'USD')})`,
-      `- **Günlük K/Z:** ${fmtMoney(portfolioXRay.dayPLTRY, 'TRY', true)} (${fmtPct(portfolioXRay.dayPLPct)})`,
-      `- **Altın & Nakit Kalkanı:** ${fmtMoney(portfolioXRay.shieldTRY, 'TRY')} (%${portfolioXRay.shieldPct.toFixed(1)})`,
+      '## 🌍 Küresel Makro & Jeopolitik Görünüm',
+      activeCompass.globalSection || '',
       '',
-      '## Aktif Alarmlar',
-      ...(sortedAlerts.length > 0
-        ? sortedAlerts.map(a => `- **${a.ticker}** (${a.condition}): Hedef ${a.currency === 'TRY' ? '₺' : '$'}${Number(a.triggerPrice).toFixed(2)} | Canlı ${Number(a.livePrice).toFixed(2)} ${a.isTriggered ? '🚨 TETİKLENDİ' : `(${Number(a.distancePct).toFixed(1)}% mesafe)`}`)
-        : ['- Aktif alarm yok']),
+      '## 🇹🇷 Türkiye, BIST & Altın Kalkanı',
+      activeCompass.turkeySection || '',
       '',
-      '## Günlük Yatırımcı Notu',
-      currentJournal.note?.trim() ? currentJournal.note.trim() : '_Not eklenmedi._',
-      ...(currentJournal.actions?.length
-        ? ['', '### Eylem Listesi', ...currentJournal.actions.map(a => `- [${a.done ? 'x' : ' '}] ${a.text}`)]
-        : [])
+      '## 🔗 Neden ➔ Sonuç ➔ Varlık Etkisi',
+      ...(activeCompass.causalMatrix || []).map(r => `- **${r.cause}** ➔ ${r.effect} ➔ *${r.impact}*`),
+      '',
+      '## 🎯 Günün Yatırımcı Pusulası',
+      ...(activeCompass.compassRules || []).map((r, i) => `${i + 1}. **${r.title}:** ${r.detail}`),
+      '',
+      '---',
+      `## Portföy Özeti (${fmtMoney(portfolioXRay.totalValTRY, 'TRY')} | Günlük ${fmtMoney(portfolioXRay.dayPLTRY, 'TRY', true)} / ${fmtPct(portfolioXRay.dayPLPct)})`,
+      currentJournal.note?.trim() ? `\n**Günlük Notum:** ${currentJournal.note.trim()}` : ''
     ];
 
     navigator.clipboard?.writeText(lines.join('\n')).then(() => {
       setCopiedMd(true);
-      if (showToast) showToast('Günlük bülten Markdown olarak panoya kopyalandı!', '📋');
+      if (showToast) showToast('A4 Stratejik Pusula Markdown olarak panoya kopyalandı!', '📋');
       setTimeout(() => setCopiedMd(false), 2500);
     }).catch(() => {});
   };
@@ -898,14 +948,11 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
           </div>
           <h1 className="bulletin-title">GÜNLÜK PİYASA & PORTFÖY BÜLTENİ</h1>
           <p className="bulletin-subtitle">
-            {editionMode === 'morning'
-              ? 'Sabah Açılış Brifingi — Küresel kapanışlar, Asya açılışı, portföyünüzdeki alarmlar ve günün kritik gündemi.'
-              : 'Akşam Kapanış Özeti — BIST kapanışı, ABD seansı, günlük portföy performansı ve yarının hazırlık notları.'}
+            Gürültüden arındırılmış A4 makro-jeopolitik neden-sonuç pusulası, kişisel portföy röntgeni ve disiplin günlüğü.
           </p>
         </div>
 
         <div className="bulletin-masthead-right">
-          {/* Dynamic Market Regime Pill */}
           <div
             className="bulletin-regime-card"
             style={{ background: marketRegime.bg, borderColor: marketRegime.border }}
@@ -917,35 +964,23 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
             <div className="bulletin-regime-desc">{marketRegime.summary}</div>
           </div>
 
-          {/* Utility Buttons */}
           <div className="bulletin-actions no-print">
             <button
               type="button"
               className="bulletin-action-btn"
               onClick={handleFullRefresh}
               disabled={isUpdatingMarket || isRefreshingNews}
-              title="Canlı piyasa verilerini ve haber akışını yenile"
             >
               <RefreshCw size={13} className={isUpdatingMarket || isRefreshingNews ? 'spin' : ''} />
               Yenile
             </button>
-            <button
-              type="button"
-              className="bulletin-action-btn"
-              onClick={handleCopyMarkdown}
-              title="Bülteni Markdown formatında kopyala"
-            >
+            <button type="button" className="bulletin-action-btn" onClick={handleCopyMarkdown}>
               {copiedMd ? <Check size={13} style={{ color: 'var(--emerald)' }} /> : <Copy size={13} />}
               {copiedMd ? 'Kopyalandı' : 'Markdown'}
             </button>
-            <button
-              type="button"
-              className="bulletin-action-btn"
-              onClick={() => window.print()}
-              title="Bülteni yazdır veya PDF olarak kaydet"
-            >
+            <button type="button" className="bulletin-action-btn" onClick={() => window.print()}>
               <Printer size={13} />
-              PDF / Yazdır
+              A4 PDF / Yazdır
             </button>
           </div>
         </div>
@@ -969,9 +1004,230 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
 
       {/* ==================== 3. MAIN 2-COLUMN EDITORIAL COCKPIT ==================== */}
       <div className="bulletin-grid">
-        {/* ---------- LEFT COLUMN (~65%): PORTFOLIO X-RAY + NEWS DESK ---------- */}
+        {/* ---------- LEFT COLUMN (~65%): A4 STRATEGIC COMPASS + PORTFOLIO X-RAY ---------- */}
         <div className="bulletin-col-main">
-          {/* BLOCK A: PERSONAL PORTFOLIO X-RAY */}
+          {/* BLOCK A: A4 DAILY STRATEGIC COMPASS (CAUSE-EFFECT CIO REPORT) */}
+          <article className="bulletin-card compass-sheet">
+            <div className="compass-top-bar">
+              <div className="bulletin-card-title">
+                <Compass size={16} style={{ color: 'var(--cyan)' }} />
+                <span>GÜNÜN STRATEJİK PUSULASI & NEDEN-SONUÇ ANALİZİ</span>
+                <span className={`compass-source-pill ${activeCompass.isAutoGenerated ? 'auto' : 'cio'}`}>
+                  {activeCompass.isAutoGenerated ? '⚡ Canlı Sentez' : '🏛️ CIO Editöryal'}
+                </span>
+              </div>
+
+              <div className="compass-toolbar no-print">
+                {/* Date Archive Navigation */}
+                <div className="compass-date-nav">
+                  <button
+                    type="button"
+                    className="bulletin-icon-btn"
+                    onClick={() => { setCompassDate(prev => shiftDateStr(prev, -1)); setIsEditingCompass(false); }}
+                    title="Önceki günün pusulası"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <select
+                    value={compassDate}
+                    onChange={e => { setCompassDate(e.target.value); setIsEditingCompass(false); }}
+                    className="compass-date-select mono"
+                  >
+                    {!savedCompassDates.includes(todayISO) && (
+                      <option value={todayISO}>{todayISO} (Bugün)</option>
+                    )}
+                    {!savedCompassDates.includes(compassDate) && compassDate !== todayISO && (
+                      <option value={compassDate}>{compassDate}</option>
+                    )}
+                    {savedCompassDates.map(d => (
+                      <option key={d} value={d}>{d === todayISO ? `${d} (Bugün • CIO)` : `${d} (CIO)`}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="bulletin-icon-btn"
+                    onClick={() => { setCompassDate(prev => shiftDateStr(prev, 1)); setIsEditingCompass(false); }}
+                    disabled={compassDate >= todayISO}
+                    title="Sonraki gün"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+
+                {/* Toggle Editorial vs Live Auto when editorial exists */}
+                {cloudEditorialForDate && (
+                  <button
+                    type="button"
+                    className="bulletin-mini-btn"
+                    onClick={() => setCompassSourcePref(p => (p === 'editorial' ? 'auto' : 'editorial'))}
+                    title="CIO Editöryal metin ile Canlı Otomatik Sentez arasında geçiş yap"
+                  >
+                    <Zap size={11} />
+                    {compassSourcePref === 'editorial' ? 'Canlı Sentez' : 'CIO Metni'}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="bulletin-mini-btn"
+                  onClick={() => (isEditingCompass ? setIsEditingCompass(false) : startEditingCompass())}
+                >
+                  {isEditingCompass ? <X size={12} /> : <Edit3 size={12} />}
+                  {isEditingCompass ? 'Vazgeç' : 'Düzenle'}
+                </button>
+              </div>
+            </div>
+
+            {isEditingCompass && editDraft ? (
+              <form className="compass-edit-form no-print" onSubmit={handleSaveCompassEdit}>
+                <label>
+                  <span>Ana Manşet</span>
+                  <input
+                    type="text"
+                    value={editDraft.editionTitle}
+                    onChange={e => setEditDraft(p => ({ ...p, editionTitle: e.target.value }))}
+                    required
+                  />
+                </label>
+                <label>
+                  <span>2 Cümlelik Çerçeve Özeti</span>
+                  <textarea
+                    rows={2}
+                    value={editDraft.themeSummary}
+                    onChange={e => setEditDraft(p => ({ ...p, themeSummary: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>Etiketler (virgülle ayırın)</span>
+                  <input
+                    type="text"
+                    value={editDraft.tagsText}
+                    onChange={e => setEditDraft(p => ({ ...p, tagsText: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>🌍 Küresel Makro & Jeopolitik Görünüm</span>
+                  <textarea
+                    rows={5}
+                    value={editDraft.globalSection}
+                    onChange={e => setEditDraft(p => ({ ...p, globalSection: e.target.value }))}
+                  />
+                </label>
+                <label>
+                  <span>🇹🇷 Türkiye, BIST & Altın Kalkanı</span>
+                  <textarea
+                    rows={4}
+                    value={editDraft.turkeySection}
+                    onChange={e => setEditDraft(p => ({ ...p, turkeySection: e.target.value }))}
+                  />
+                </label>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button type="button" className="bulletin-action-btn" onClick={() => setIsEditingCompass(false)}>İptal</button>
+                  <button type="submit" className="bulletin-submit-btn" disabled={compassSaving}>
+                    <Save size={13} style={{ marginRight: 5, verticalAlign: -2 }} />
+                    {compassSaving ? 'Kaydediliyor...' : 'Buluta Kaydet'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="compass-a4-body">
+                {/* 1. Headline & Theme Framing */}
+                <div className="compass-hero">
+                  <div className="compass-hero-meta">
+                    <span className="mono">{formatTRDateLong(compassDate)}</span>
+                    <span>•</span>
+                    <span>{activeCompass.regimeTag || marketRegime.label}</span>
+                  </div>
+                  <h2 className="compass-headline">{activeCompass.editionTitle}</h2>
+                  <p className="compass-lead">{activeCompass.themeSummary}</p>
+                  {Array.isArray(activeCompass.tags) && activeCompass.tags.length > 0 && (
+                    <div className="compass-tags">
+                      {activeCompass.tags.map((t, i) => (
+                        <span key={i} className="compass-tag">#{t}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Global Macro & Geopolitics */}
+                <div className="compass-section">
+                  <h3 className="compass-section-title">
+                    <Globe size={14} style={{ color: 'var(--cyan)' }} />
+                    1. KÜRESEL MAKRO, MERKEZ BANKALARI & JEOPOLİTİK EKSEN
+                  </h3>
+                  {(activeCompass.globalSection || '').split(/\n\n+/).filter(Boolean).map((para, idx) => (
+                    <p key={idx} className="compass-para">{para}</p>
+                  ))}
+                </div>
+
+                {/* 3. Turkey, BIST & Gold Shield */}
+                <div className="compass-section">
+                  <h3 className="compass-section-title">
+                    <ShieldCheck size={14} style={{ color: 'var(--gold)' }} />
+                    2. TÜRKİYE, BIST 100 & ALTIN / KUR KALKANI
+                  </h3>
+                  {(activeCompass.turkeySection || '').split(/\n\n+/).filter(Boolean).map((para, idx) => (
+                    <p key={idx} className="compass-para">{para}</p>
+                  ))}
+                </div>
+
+                {/* 4. Cause -> Effect -> Asset Impact Matrix */}
+                {Array.isArray(activeCompass.causalMatrix) && activeCompass.causalMatrix.length > 0 && (
+                  <div className="compass-section">
+                    <h3 className="compass-section-title">
+                      <ArrowRight size={14} style={{ color: 'var(--purple)' }} />
+                      3. NEDEN ➔ SONUÇ ➔ VARLIK ETKİSİ ZİNCİRİ
+                    </h3>
+                    <div className="compass-matrix">
+                      <div className="compass-matrix-head">
+                        <span>GELİŞME (NEDEN)</span>
+                        <span>PİYASA MEKANİZMASI (SONUÇ)</span>
+                        <span>PORTFÖY & STRATEJİ ETKİSİ</span>
+                      </div>
+                      {activeCompass.causalMatrix.map((row, idx) => (
+                        <div key={idx} className={`compass-matrix-row ${row.direction || 'neutral'}`}>
+                          <div className="compass-cell-cause">
+                            <span className={`compass-dir-dot ${row.direction || 'neutral'}`} />
+                            <strong>{row.cause}</strong>
+                          </div>
+                          <div className="compass-cell-effect">{row.effect}</div>
+                          <div className="compass-cell-impact">{row.impact}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Today's Investor Compass Rules */}
+                {Array.isArray(activeCompass.compassRules) && activeCompass.compassRules.length > 0 && (
+                  <div className="compass-rules-box">
+                    <div className="compass-rules-head">
+                      <Target size={14} style={{ color: 'var(--emerald)' }} />
+                      <span>4. BUGÜNÜN YATIRIMCI PUSULASI — NE İZLENMELİ, NE YAPILMAMALI?</span>
+                    </div>
+                    <div className="compass-rules-list">
+                      {activeCompass.compassRules.map((rule, idx) => (
+                        <div key={idx} className="compass-rule-item">
+                          <span className="compass-rule-num mono">{idx + 1}</span>
+                          <div>
+                            <div className="compass-rule-title">{rule.title}</div>
+                            <div className="compass-rule-detail">{rule.detail}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="compass-footer-disclaimer">
+                  <span>Kaynak: {activeCompass.sourceLabel || 'CIO Editöryal Pusula'}</span>
+                  <span>Kişisel Risk & Strateji Brifingi • Yatırım Tavsiyesi Değildir (YTD)</span>
+                </div>
+              </div>
+            )}
+          </article>
+
+          {/* BLOCK B: PERSONAL PORTFOLIO X-RAY */}
           <section className="bulletin-card">
             <div className="bulletin-card-header">
               <div className="bulletin-card-title">
@@ -1113,266 +1369,42 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
               </div>
             </div>
 
-            {/* Portfolio-Matched Live Headlines Strip */}
+            {/* Compact Portfolio-Matched Headlines Strip */}
             {portfolioMatchedNews.length > 0 && (
               <div className="bulletin-port-news-strip">
                 <div className="bulletin-port-news-head">
                   <Sparkles size={13} style={{ color: 'var(--cyan)' }} />
-                  <span>PORTFÖYÜNÜZDEKİ HİSSELERLE İLGİLİ CANLI BAŞLIKLAR ({portfolioMatchedNews.length})</span>
+                  <span>PORTFÖYÜNÜZDEKİ HİSSELERLE EŞLEŞEN BAŞLIKLAR ({portfolioMatchedNews.length})</span>
                 </div>
                 <div className="bulletin-port-news-list">
-                  {portfolioMatchedNews.map(item => {
-                    const copy = getDisplayNewsCopy(item);
-                    return (
-                      <div key={item.id} className="bulletin-port-news-item">
-                        <div className="bulletin-port-news-badges">
-                          {item.portfolioMatches.map(tk => (
-                            <button
-                              key={tk}
-                              type="button"
-                              className="bulletin-match-badge"
-                              onClick={() => onSelectStock && onSelectStock(tk)}
-                            >
-                              {tk}
-                            </button>
-                          ))}
-                        </div>
-                        <a
-                          href={item.link || '#'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="bulletin-port-news-link"
-                        >
-                          {copy.headline}
-                        </a>
-                        <span className="bulletin-port-news-time">{formatRelativeTimeTr(item.timeMs || item.pubDate)}</span>
+                  {portfolioMatchedNews.map(item => (
+                    <div key={item.id} className="bulletin-port-news-item">
+                      <div className="bulletin-port-news-badges">
+                        {item.portfolioMatches.map(tk => (
+                          <button
+                            key={tk}
+                            type="button"
+                            className="bulletin-match-badge"
+                            onClick={() => onSelectStock && onSelectStock(tk)}
+                          >
+                            {tk}
+                          </button>
+                        ))}
                       </div>
-                    );
-                  })}
+                      <a
+                        href={item.link || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bulletin-port-news-link"
+                      >
+                        {item.title}
+                      </a>
+                      <span className="bulletin-port-news-time">{formatRelativeTimeTr(item.timeMs || item.pubDate)}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
-          </section>
-
-          {/* BLOCK B: LIVE NEWS DESK */}
-          <section className="bulletin-card">
-            <div className="bulletin-card-header">
-              <div className="bulletin-card-title">
-                <Newspaper size={15} style={{ color: 'var(--cyan)' }} />
-                <span>GÜNÜN GÜNDEMİ & CANLI HABER MASASI</span>
-              </div>
-              <div className="bulletin-news-controls no-print">
-                <button
-                  type="button"
-                  className="bulletin-mini-btn"
-                  onClick={() => setShowAddNewsForm(v => !v)}
-                >
-                  {showAddNewsForm ? <X size={12} /> : <Plus size={12} />}
-                  {showAddNewsForm ? 'Kapat' : 'Not / Haber Ekle'}
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Chips + Search */}
-            <div className="bulletin-filter-bar no-print">
-              <div className="bulletin-filter-chips">
-                {[
-                  { id: 'ALL', label: `Tümü (${enrichedNews.length})` },
-                  { id: 'PORTFOLIO', label: `🎯 Portföyüm (${portfolioMatchedNews.length})` },
-                  { id: 'PINNED', label: `📌 Sabitlenen (${pinnedNews.length})` },
-                  { id: 'TR', label: '🇹🇷 Türkiye / BIST' },
-                  { id: 'GLOBAL', label: '🇺🇸 ABD & Global' },
-                  { id: 'MACRO', label: '🏛️ Makro & Faiz' }
-                ].map(f => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={`bulletin-filter-chip ${newsFilter === f.id ? 'active' : ''}`}
-                    onClick={() => setNewsFilter(f.id)}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-              <div className="bulletin-search-box">
-                <Search size={13} />
-                <input
-                  type="text"
-                  placeholder="Haber veya hisse ara..."
-                  value={newsSearch}
-                  onChange={e => setNewsSearch(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Optional Custom News Form */}
-            {showAddNewsForm && (
-              <form className="bulletin-inline-form no-print" onSubmit={handleAddCustomNews}>
-                <input
-                  type="text"
-                  placeholder="Başlık (örn. TCMB likidite adımı veya şirket KAP haberi)..."
-                  value={customNewsForm.title}
-                  onChange={e => setCustomNewsForm(p => ({ ...p, title: e.target.value }))}
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="Kısa özet veya kendi yorumunuz (opsiyonel)..."
-                  value={customNewsForm.summary}
-                  onChange={e => setCustomNewsForm(p => ({ ...p, summary: e.target.value }))}
-                />
-                <div className="bulletin-inline-form-row">
-                  <select
-                    value={customNewsForm.bucket}
-                    onChange={e => setCustomNewsForm(p => ({ ...p, bucket: e.target.value }))}
-                  >
-                    <option value="bist30">🇹🇷 BIST & Şirketler</option>
-                    <option value="tr_macro">🏛️ TR Makro & TCMB</option>
-                    <option value="us_politics">🇺🇸 ABD Makro & Fed</option>
-                    <option value="global_stocks">💻 Global Hisse & AI</option>
-                  </select>
-                  <select
-                    value={customNewsForm.sentiment}
-                    onChange={e => setCustomNewsForm(p => ({ ...p, sentiment: e.target.value }))}
-                  >
-                    <option value="bull">▲ Pozitif</option>
-                    <option value="neutral">⚡ İzleme</option>
-                    <option value="bear">▼ Baskı / Risk</option>
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="Hisseler (örn. NVDA, BYDNR)"
-                    value={customNewsForm.tickers}
-                    onChange={e => setCustomNewsForm(p => ({ ...p, tickers: e.target.value }))}
-                  />
-                  <button type="submit" className="bulletin-submit-btn">Kaydet & Sabitle</button>
-                </div>
-              </form>
-            )}
-
-            {/* News List */}
-            <div className="bulletin-news-feed">
-              {isRefreshingNews && liveNewsList.length === 0 ? (
-                <div className="bulletin-empty-state">Canlı piyasa haber akışı yükleniyor...</div>
-              ) : filteredNews.length === 0 ? (
-                <div className="bulletin-empty-state">Bu filtreye uyan haber bulunamadı.</div>
-              ) : (
-                filteredNews.map(item => {
-                  const copy = getDisplayNewsCopy(item);
-                  const sent = item.sentiment === 'bull'
-                    ? { label: '▲ POZİTİF', cls: 'bull' }
-                    : item.sentiment === 'bear'
-                      ? { label: '▼ BASKI', cls: 'bear' }
-                      : { label: '⚡ İZLEME', cls: 'neutral' };
-                  const isEditingThis = editingNoteId === item.id;
-
-                  return (
-                    <article
-                      key={item.id}
-                      className={`bulletin-news-item ${item.isPinned ? 'pinned' : ''} ${item.portfolioMatches.length > 0 ? 'port-match' : ''}`}
-                    >
-                      <div className="bulletin-news-top">
-                        <div className="bulletin-news-meta">
-                          <span className={`bulletin-sent-tag ${sent.cls}`}>{sent.label}</span>
-                          <span className="bulletin-source-tag">{item.source || 'Piyasa'}</span>
-                          {item.tag && <span className="bulletin-cat-tag">{item.tag}</span>}
-                          <span className="bulletin-time-tag">{formatRelativeTimeTr(item.timeMs || item.pubDate)}</span>
-                        </div>
-                        <div className="bulletin-news-item-actions no-print">
-                          <button
-                            type="button"
-                            className={`bulletin-icon-btn ${item.personalNote ? 'has-note' : ''}`}
-                            onClick={() => setEditingNoteId(isEditingThis ? null : item.id)}
-                            title="Bu habere kişisel not ekle"
-                          >
-                            <MessageSquare size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            className={`bulletin-icon-btn ${item.isPinned ? 'active' : ''}`}
-                            onClick={() => togglePinNews(item)}
-                            title={item.isPinned ? 'Sabitlemeyi kaldır' : 'Bültene sabitle'}
-                          >
-                            {item.isPinned ? <PinOff size={13} /> : <Pin size={13} />}
-                          </button>
-                          {item.link && (
-                            <a
-                              href={item.link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="bulletin-icon-btn"
-                              title="Kaynağa git"
-                            >
-                              <ExternalLink size={13} />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-
-                      <h3 className="bulletin-news-headline">
-                        {item.link ? (
-                          <a href={item.link} target="_blank" rel="noopener noreferrer">{copy.headline}</a>
-                        ) : (
-                          copy.headline
-                        )}
-                      </h3>
-
-                      {copy.body && <p className="bulletin-news-summary">{copy.body}</p>}
-
-                      {/* Personal Comment Display or Editor */}
-                      {item.personalNote && !isEditingThis && (
-                        <div className="bulletin-personal-note">
-                          <strong>✍️ Notum:</strong> {item.personalNote}
-                        </div>
-                      )}
-                      {isEditingThis && (
-                        <div className="bulletin-note-editor no-print">
-                          <input
-                            type="text"
-                            defaultValue={item.personalNote || ''}
-                            placeholder="Bu haber portföyüm için ne anlama geliyor? (Enter ile kaydet)"
-                            autoFocus
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') saveNewsComment(item, e.target.value.trim());
-                              if (e.key === 'Escape') setEditingNoteId(null);
-                            }}
-                          />
-                        </div>
-                      )}
-
-                      {/* Tickers */}
-                      {((item.portfolioMatches && item.portfolioMatches.length > 0) || (item.tickers && item.tickers.length > 0)) && (
-                        <div className="bulletin-news-tickers">
-                          {item.portfolioMatches.map(tk => (
-                            <button
-                              key={`pm-${tk}`}
-                              type="button"
-                              className="bulletin-match-badge"
-                              onClick={() => onSelectStock && onSelectStock(tk)}
-                            >
-                              ★ {tk}
-                            </button>
-                          ))}
-                          {(item.tickers || [])
-                            .filter(tk => !item.portfolioMatches.includes(String(tk).toUpperCase().replace('.IS', '')))
-                            .slice(0, 4)
-                            .map(tk => (
-                              <button
-                                key={`tk-${tk}`}
-                                type="button"
-                                className="bulletin-ticker-pill"
-                                onClick={() => onSelectStock && onSelectStock(tk)}
-                              >
-                                {tk}
-                              </button>
-                            ))}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })
-              )}
-            </div>
           </section>
         </div>
 
@@ -1430,9 +1462,7 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
             </div>
 
             {sortedAlerts.length === 0 ? (
-              <div className="bulletin-empty-mini">
-                Henüz aktif fiyat veya iz süren stop alarmı yok.
-              </div>
+              <div className="bulletin-empty-mini">Henüz aktif fiyat veya iz süren stop alarmı yok.</div>
             ) : (
               <div className="bulletin-alerts-list">
                 {sortedAlerts.map(a => {
@@ -1581,9 +1611,8 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
               </span>
             </div>
 
-            {/* Date Navigator */}
             <div className="bulletin-journal-nav no-print">
-              <button type="button" className="bulletin-icon-btn" onClick={() => shiftJournalDate(-1)} title="Önceki gün">
+              <button type="button" className="bulletin-icon-btn" onClick={() => setSelectedJournalDate(prev => shiftDateStr(prev, -1))} title="Önceki gün">
                 <ChevronLeft size={14} />
               </button>
               <div className="bulletin-journal-date-center">
@@ -1599,7 +1628,7 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
               <button
                 type="button"
                 className="bulletin-icon-btn"
-                onClick={() => shiftJournalDate(1)}
+                onClick={() => setSelectedJournalDate(prev => shiftDateStr(prev, 1))}
                 disabled={selectedJournalDate >= todayISO}
                 title="Sonraki gün"
               >
@@ -1610,10 +1639,7 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
             {savedJournalDates.length > 0 && (
               <div className="bulletin-archive-row no-print">
                 <span>Arşiv:</span>
-                <select
-                  value={selectedJournalDate}
-                  onChange={e => setSelectedJournalDate(e.target.value)}
-                >
+                <select value={selectedJournalDate} onChange={e => setSelectedJournalDate(e.target.value)}>
                   {!savedJournalDates.includes(todayISO) && (
                     <option value={todayISO}>{todayISO} (Bugün)</option>
                   )}
@@ -1624,7 +1650,6 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
               </div>
             )}
 
-            {/* Investor Discipline Mood */}
             <div className="bulletin-mood-row no-print">
               {MOOD_OPTIONS.map(m => (
                 <button
@@ -1639,7 +1664,6 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
               ))}
             </div>
 
-            {/* Action Checklist */}
             <div className="bulletin-actions-checklist">
               <div className="bulletin-sub-label">GÜNÜN EYLEM / KONTROL LİSTESİ</div>
               {(currentJournal.actions || []).length === 0 ? (
@@ -1678,7 +1702,6 @@ export default function DailyBulletinTab({ onSelectStock, onOpenAlertsModal }) {
               </form>
             </div>
 
-            {/* Free-form Investor Note */}
             <div className="bulletin-note-area">
               <div className="bulletin-sub-label">GÜNLÜK PİYASA & KARAR NOTU</div>
               <textarea
