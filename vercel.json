@@ -19,6 +19,17 @@
       ]
     }
   ],
+  "functions": {
+    "api/generate-compass.js": {
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/generate-compass?cron=1",
+      "schedule": "0 6 * * 1-5"
+    }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/(.*)", "destination": "/index.html" }

@@ -377,10 +377,22 @@ export default function MobileCompanionView({ onSwitchToDesktop }) {
   }, [evaluatedAlerts]);
   const triggeredCount = useMemo(() => sortedAlerts.filter(a => a.isTriggered).length, [sortedAlerts]);
 
-  // Active Compass (Cloud editorial or concise live fallback)
+  const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+
+  const latestCloudCompass = useMemo(() => {
+    const keys = Object.keys(compassMap)
+      .filter(k => compassMap[k] && compassMap[k].editionTitle)
+      .sort((a, b) => b.localeCompare(a));
+    return keys.length > 0 ? compassMap[keys[0]] : null;
+  }, [compassMap]);
+
+  // Active Compass (Cloud editorial for date, latest CIO on weekends/early morning, or live fallback)
   const activeCompass = useMemo(() => {
     const cloud = compassMap[compassDate];
-    if (cloud && cloud.editionTitle) return { ...cloud, isCloud: true };
+    if (cloud && cloud.editionTitle) return { ...cloud, isCloud: true, isLatestFallback: false };
+    if (compassDate === todayISO && latestCloudCompass) {
+      return { ...latestCloudCompass, isCloud: true, isLatestFallback: true };
+    }
     const { spx, ndx, vix, dxy, brent, bist100, effGram } = marketSections.raw;
     return {
       date: compassDate,
@@ -396,9 +408,31 @@ export default function MobileCompanionView({ onSwitchToDesktop }) {
         { title: 'Alarm Disiplini', detail: triggeredCount > 0 ? `${triggeredCount} aktif alarm tetiklenmiş durumda; Portföy sekmesinden kontrol et.` : 'Tüm alarmlar nöbette; plan dışı duygusal işlem yapma.' }
       ],
       sourceLabel: 'Canlı Dinamik Sentez',
-      isCloud: false
+      isCloud: false,
+      isLatestFallback: false
     };
-  }, [compassMap, compassDate, marketSections, regime, usdtry, port.shieldPct, triggeredCount]);
+  }, [compassMap, compassDate, todayISO, latestCloudCompass, marketSections, regime, usdtry, port.shieldPct, triggeredCount]);
+
+  const handleGenerateAICompass = async () => {
+    if (isGeneratingAI) return;
+    setIsGeneratingAI(true);
+    try {
+      const res = await fetch('/api/generate-compass?force=1', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (data?.status === 'success') {
+        setCompassDate(data.date || todayISO);
+        if (showToast) showToast('Günün CIO Pusulası güncellendi!', '✨');
+      } else if (data?.status === 'missing_key') {
+        if (showToast) showToast('Vercel’de GEMINI_API_KEY tanımlı değil.', '🔑');
+      } else {
+        if (showToast) showToast(data?.message || 'Pusula üretilemedi.', '⚠️');
+      }
+    } catch {
+      if (showToast) showToast('Bulut AI bağlantısı başarısız.', '⚠️');
+    } finally {
+      setIsGeneratingAI(false);
+    }
+  };
 
   const upcomingCatalysts = useMemo(() => {
     return BASELINE_CATALYSTS
@@ -518,10 +552,26 @@ export default function MobileCompanionView({ onSwitchToDesktop }) {
               </div>
 
               <div className="mobile-compass-meta">
-                <span>{formatTRDateShort(compassDate)}</span>
-                <span className={`mobile-src-badge ${activeCompass.isCloud ? 'cio' : 'auto'}`}>
-                  {activeCompass.isCloud ? '🏛️ CIO Editöryal' : '⚡ Canlı Sentez'}
-                </span>
+                <span>{formatTRDateShort(activeCompass.date || compassDate)}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span className={`mobile-src-badge ${activeCompass.isCloud ? 'cio' : 'auto'}`}>
+                    {activeCompass.isCloud
+                      ? activeCompass.isLatestFallback
+                        ? '🏛️ Son CIO'
+                        : '🏛️ CIO Editöryal'
+                      : '⚡ Canlı Sentez'}
+                  </span>
+                  <button
+                    type="button"
+                    className="mobile-ai-btn"
+                    onClick={handleGenerateAICompass}
+                    disabled={isGeneratingAI}
+                    title="AI ile bugünün CIO pusulasını yenile"
+                  >
+                    <Sparkles size={11} className={isGeneratingAI ? 'spin' : ''} />
+                    {isGeneratingAI ? 'Üretiyor...' : 'AI Yenile'}
+                  </button>
+                </div>
               </div>
 
               <h1 className="mobile-compass-headline">{activeCompass.editionTitle}</h1>
