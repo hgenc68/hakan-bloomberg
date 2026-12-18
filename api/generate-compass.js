@@ -185,8 +185,33 @@ function extractJsonBlock(rawText = '') {
   return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
 }
 
+async function discoverFlashModels(apiKey) {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return [];
+    const json = await res.json();
+    const list = (json.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /gemini.*flash/i.test(m.name || '') &&
+        !/image|audio|tts|thinking-exp|lite-preview/i.test(m.name || '')
+      )
+      .map(m => String(m.name).replace(/^models\//, ''))
+      .sort((a, b) => b.localeCompare(a));
+    return list.slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
 async function callGeminiCompass(apiKey, promptText) {
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const seedModels = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
+  const discovered = await discoverFlashModels(apiKey);
+  const models = [...new Set([...seedModels, ...discovered])];
   let lastError = null;
 
   for (const model of models) {
@@ -196,7 +221,7 @@ async function callGeminiCompass(apiKey, promptText) {
         body: {
           contents: [{ role: 'user', parts: [{ text: promptText }] }],
           tools: [{ google_search: {} }],
-          generationConfig: { temperature: 0.35, maxOutputTokens: 2800 }
+          generationConfig: { temperature: 0.35, maxOutputTokens: 4096 }
         }
       },
       {
@@ -204,7 +229,7 @@ async function callGeminiCompass(apiKey, promptText) {
           contents: [{ role: 'user', parts: [{ text: promptText }] }],
           generationConfig: {
             temperature: 0.35,
-            maxOutputTokens: 2800,
+            maxOutputTokens: 4096,
             responseMimeType: 'application/json'
           }
         }
@@ -223,6 +248,7 @@ async function callGeminiCompass(apiKey, promptText) {
         if (!res.ok) {
           const errTxt = await res.text();
           lastError = `${model} HTTP ${res.status}: ${errTxt.slice(0, 220)}`;
+          if (res.status === 404) break; // Model doesn't exist, skip second attempt on same model
           continue;
         }
         const json = await res.json();
