@@ -33,7 +33,9 @@ import {
   Columns,
   BarChart2,
   Check,
-  Sparkles
+  Sparkles,
+  Magnet,
+  MousePointer2
 } from 'lucide-react';
 import { db } from '../firebase';
 import { doc, setDoc, onSnapshot } from 'firebase/firestore';
@@ -2372,6 +2374,30 @@ export default function NativeProChart({
   // Drawing Tools State
   // Modes: null, 'horizontal', 'ray', 'trendline', 'measure', 'rectangle', 'channel', 'anchoredVwap'
   const [activeDrawTool, setActiveDrawTool] = useState(null);
+  // 🧲 TradingView-style OHLC Magnet Mode (snaps drawing anchors & ruler to nearest High/Low/Open/Close)
+  const [magnetMode, setMagnetMode] = useState(() => {
+    try {
+      return localStorage.getItem('terminal_chart_magnet_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleMagnetMode = useCallback(() => {
+    setMagnetMode(prev => {
+      const next = !prev;
+      try { localStorage.setItem('terminal_chart_magnet_mode', next ? '1' : '0'); } catch {}
+      return next;
+    });
+  }, []);
+  const selectDrawTool = useCallback((tool) => {
+    setActiveDrawTool(prev => (prev === tool ? null : tool));
+    setShowDrawingsList(false);
+    setTrendStartPoint(null);
+    setRectStartPoint(null);
+    setChannelPoints([]);
+    setMeasureStartPoint(null);
+    setMousePreviewPoint(null);
+  }, []);
   const [trendStartPoint, setTrendStartPoint] = useState(null); // { time, price, x, y }
   const [rectStartPoint, setRectStartPoint] = useState(null);
   const [channelPoints, setChannelPoints] = useState([]);
@@ -4826,20 +4852,45 @@ export default function NativeProChart({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    const price = candlestickSeriesRef.current.coordinateToPrice(y);
+    const rawPrice = candlestickSeriesRef.current.coordinateToPrice(y);
     const pointData = resolvePointFromCoordinate(x);
     const clickedTime = pointData.time || (candles[candles.length - 1]?.time);
     const logicalOffset = pointData.logicalOffset || 0;
 
-    if (price === null || isNaN(price)) return;
+    if (rawPrice === null || isNaN(rawPrice)) return;
+
+    // 🧲 Apply OHLC Magnet Snap when enabled (snaps to nearest High/Low/Open/Close of clicked candle)
+    let price = rawPrice;
+    let snappedY = y;
+    if (magnetMode && clickedTime && Array.isArray(candlesRef.current)) {
+      const matchBar = candlesRef.current.find(c => c.time === clickedTime);
+      if (matchBar) {
+        const candidates = [matchBar.high, matchBar.low, matchBar.open, matchBar.close].filter(v => typeof v === 'number' && !isNaN(v));
+        if (candidates.length > 0) {
+          let best = candidates[0];
+          let minDiff = Math.abs(rawPrice - best);
+          for (let i = 1; i < candidates.length; i++) {
+            const d = Math.abs(rawPrice - candidates[i]);
+            if (d < minDiff) {
+              minDiff = d;
+              best = candidates[i];
+            }
+          }
+          price = best;
+          const coord = candlestickSeriesRef.current.priceToCoordinate(best);
+          if (coord !== null && !isNaN(coord)) snappedY = coord;
+        }
+      }
+    }
+    const smartPrice = roundPriceSmart(price);
 
     if (activeDrawTool === 'horizontal') {
       const newHorizontals = [
         ...(drawings.horizontals || []),
         {
           id: `h_${Date.now()}`,
-          price: Number(price.toFixed(2)),
-          label: `Destek/Direnç (${Number(price.toFixed(2))})`,
+          price: smartPrice,
+          label: `Destek/Direnç (${smartPrice})`,
           color: '#38bdf8'
         }
       ];
@@ -4851,7 +4902,7 @@ export default function NativeProChart({
         {
           id: `ray_${Date.now()}`,
           time: clickedTime,
-          price: Number(price.toFixed(2)),
+          price: smartPrice,
           logicalOffset,
           color: '#38bdf8'
         }
@@ -4862,7 +4913,7 @@ export default function NativeProChart({
     } else if (activeDrawTool === 'trendline') {
       if (!trendStartPoint) {
         // First click sets Point A
-        setTrendStartPoint({ time: clickedTime, logicalOffset, price: Number(price.toFixed(2)), x, y });
+        setTrendStartPoint({ time: clickedTime, logicalOffset, price: smartPrice, x, y: snappedY });
       } else {
         // Second click sets Point B and completes trendline
         const newTrendlines = [
@@ -4877,7 +4928,7 @@ export default function NativeProChart({
             p2: {
               time: clickedTime,
               logicalOffset,
-              price: Number(price.toFixed(2))
+              price: smartPrice
             },
             color: '#38bdf8'
           }
@@ -4891,7 +4942,7 @@ export default function NativeProChart({
     } else if (activeDrawTool === 'measure') {
       if (!measureStartPoint) {
         // First click: sets origin anchor
-        setMeasureStartPoint({ time: clickedTime, logicalOffset, price: Number(price.toFixed(2)), x, y });
+        setMeasureStartPoint({ time: clickedTime, logicalOffset, price: smartPrice, x, y: snappedY });
       } else {
         // Second click: locks active measurement
         setActiveMeasurement({
@@ -4905,9 +4956,9 @@ export default function NativeProChart({
           p2: {
             time: clickedTime,
             logicalOffset,
-            price: Number(price.toFixed(2)),
+            price: smartPrice,
             x,
-            y
+            y: snappedY
           },
           active: true
         });
@@ -4918,7 +4969,7 @@ export default function NativeProChart({
       }
     } else if (activeDrawTool === 'rectangle') {
       if (!rectStartPoint) {
-        setRectStartPoint({ time: clickedTime, logicalOffset, price: Number(price.toFixed(2)), x, y });
+        setRectStartPoint({ time: clickedTime, logicalOffset, price: smartPrice, x, y: snappedY });
       } else {
         const newRectangles = [
           ...(drawings.rectangles || []),
@@ -4932,7 +4983,7 @@ export default function NativeProChart({
             p2: {
               time: clickedTime,
               logicalOffset,
-              price: Number(price.toFixed(2))
+              price: smartPrice
             },
             color: '#38bdf8'
           }
@@ -4945,9 +4996,9 @@ export default function NativeProChart({
       }
     } else if (activeDrawTool === 'channel') {
       if (channelPoints.length === 0) {
-        setChannelPoints([{ time: clickedTime, logicalOffset, price: Number(price.toFixed(2)), x, y }]);
+        setChannelPoints([{ time: clickedTime, logicalOffset, price: smartPrice, x, y: snappedY }]);
       } else if (channelPoints.length === 1) {
-        setChannelPoints(prev => [...prev, { time: clickedTime, logicalOffset, price: Number(price.toFixed(2)), x, y }]);
+        setChannelPoints(prev => [...prev, { time: clickedTime, logicalOffset, price: smartPrice, x, y: snappedY }]);
       } else {
         const newChannels = [
           ...(drawings.channels || []),
@@ -4966,7 +5017,7 @@ export default function NativeProChart({
             p3: {
               time: clickedTime,
               logicalOffset,
-              price: Number(price.toFixed(2))
+              price: smartPrice
             },
             color: '#38bdf8'
           }
@@ -5011,8 +5062,31 @@ export default function NativeProChart({
       const rect = chartContainerRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      const price = candlestickSeriesRef.current?.coordinateToPrice(y);
+      const rawPrice = candlestickSeriesRef.current?.coordinateToPrice(y);
       const pointData = resolvePointFromCoordinate(x);
+
+      let price = rawPrice;
+      let previewY = y;
+      if (magnetMode && rawPrice !== null && !isNaN(rawPrice) && pointData.time && Array.isArray(candlesRef.current)) {
+        const matchBar = candlesRef.current.find(c => c.time === pointData.time);
+        if (matchBar) {
+          const cands = [matchBar.high, matchBar.low, matchBar.open, matchBar.close].filter(v => typeof v === 'number' && !isNaN(v));
+          if (cands.length > 0) {
+            let best = cands[0];
+            let minDiff = Math.abs(rawPrice - best);
+            for (let i = 1; i < cands.length; i++) {
+              const d = Math.abs(rawPrice - cands[i]);
+              if (d < minDiff) {
+                minDiff = d;
+                best = cands[i];
+              }
+            }
+            price = best;
+            const coord = candlestickSeriesRef.current?.priceToCoordinate(best);
+            if (coord !== null && !isNaN(coord)) previewY = coord;
+          }
+        }
+      }
 
       if (
         (activeDrawTool === 'ray') ||
@@ -5023,7 +5097,7 @@ export default function NativeProChart({
       ) {
         setMousePreviewPoint({
           x,
-          y,
+          y: previewY,
           price,
           time: pointData.time,
           logicalOffset: pointData.logicalOffset
@@ -5931,264 +6005,8 @@ export default function NativeProChart({
           </button>
         </div>
 
-        {/* Right: Çizim Araçları (Kalıcı) & Çizim Yönetimi */}
+        {/* Right: Ekran Görüntüsü, Çift Grafik, Liste, Sıfırla, Tam Ekran & Tema */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          
-          {/* Yatay Seviye Ekle */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveDrawTool(prev => prev === 'horizontal' ? null : 'horizontal');
-              setShowDrawingsList(false);
-              setTrendStartPoint(null);
-              setRectStartPoint(null);
-              setChannelPoints([]);
-              setMeasureStartPoint(null);
-            }}
-            className={`chip-btn ${activeDrawTool === 'horizontal' ? 'active' : ''}`}
-            style={getDrawingButtonStyles('horizontal')}
-            title="Grafik üzerine tıkla ve kalıcı Destek / Direnç seviyesi yerleştir"
-          >
-            <Minus size={12} />
-            <span>{activeDrawTool === 'horizontal' ? 'Grafiğe Tıklayın...' : '+ Yatay Seviye'}</span>
-          </button>
-
-          {/* Yatay Işın (TradingView Tarzı Sağa Uzanan Işın) */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveDrawTool(prev => prev === 'ray' ? null : 'ray');
-              setShowDrawingsList(false);
-              setTrendStartPoint(null);
-              setRectStartPoint(null);
-              setChannelPoints([]);
-              setMeasureStartPoint(null);
-            }}
-            className={`chip-btn ${activeDrawTool === 'ray' ? 'active' : ''}`}
-            style={getDrawingButtonStyles('ray')}
-            title="Yatay Işın: Tıkladığınız noktadan sağa doğru yatay ışın çeker"
-          >
-            <ArrowRight size={12} />
-            <span>{activeDrawTool === 'ray' ? 'Muma Tıklayın...' : '+ Yatay Işın'}</span>
-          </button>
-
-          {/* Trend Çizgisi */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveDrawTool(prev => prev === 'trendline' ? null : 'trendline');
-              setShowDrawingsList(false);
-              setTrendStartPoint(null);
-              setRectStartPoint(null);
-              setChannelPoints([]);
-              setMeasureStartPoint(null);
-            }}
-            className={`chip-btn ${activeDrawTool === 'trendline' ? 'active' : ''}`}
-            style={getDrawingButtonStyles('trendline')}
-            title="İki noktaya tıklayarak kalıcı trend çizgisi çizin"
-          >
-            <TrendingUp size={12} />
-            <span>
-              {activeDrawTool === 'trendline' 
-                ? (trendStartPoint ? 'Bitiş Noktası...' : 'Başlangıç Noktası...') 
-                : '+ Trend Çizgisi'}
-            </span>
-          </button>
-
-          {/* 📦 Arz-Talep / Konsolidasyon Dikdörtgeni */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveDrawTool(prev => prev === 'rectangle' ? null : 'rectangle');
-              setShowDrawingsList(false);
-              setTrendStartPoint(null);
-              setRectStartPoint(null);
-              setChannelPoints([]);
-              setMeasureStartPoint(null);
-            }}
-            className={`chip-btn ${activeDrawTool === 'rectangle' ? 'active' : ''}`}
-            style={getDrawingButtonStyles('rectangle')}
-            title="Arz / Talep / Konsolidasyon Bölgesi Çiz (2 Tıkla Kutu Oluştur)"
-          >
-            <Square size={11} />
-            <span>
-              {activeDrawTool === 'rectangle'
-                ? (rectStartPoint ? 'Bitiş Köşesi...' : 'Başlangıç Köşesi...')
-                : '+ Bölge'}
-            </span>
-          </button>
-
-          {/* 🛤️ Paralel Kanal */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveDrawTool(prev => prev === 'channel' ? null : 'channel');
-              setShowDrawingsList(false);
-              setTrendStartPoint(null);
-              setRectStartPoint(null);
-              setChannelPoints([]);
-              setMeasureStartPoint(null);
-            }}
-            className={`chip-btn ${activeDrawTool === 'channel' ? 'active' : ''}`}
-            style={getDrawingButtonStyles('channel')}
-            title="Paralel Kanal (3 Tık: Taban Başlangıç, Taban Bitiş, Kanal Genişliği)"
-          >
-            <TrendingUp size={11} />
-            <span>
-              {activeDrawTool === 'channel'
-                ? (channelPoints.length === 0 ? 'Taban 1. Nokta' : channelPoints.length === 1 ? 'Taban 2. Nokta' : 'Kanal Genişliği')
-                : '+ Kanal'}
-            </span>
-          </button>
-
-          {/* ⚓ Kullanıcı Tanımlı Tıklanabilir Çapalı VWAP */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveDrawTool(prev => prev === 'anchoredVwap' ? null : 'anchoredVwap');
-              setShowDrawingsList(false);
-              setTrendStartPoint(null);
-              setRectStartPoint(null);
-              setChannelPoints([]);
-              setMeasureStartPoint(null);
-            }}
-            className={`chip-btn ${activeDrawTool === 'anchoredVwap' ? 'active' : ''}`}
-            style={getDrawingButtonStyles('anchoredVwap')}
-            title="Kullanıcı Tanımlı Çapalı VWAP: Çapa atmak istediğiniz muma tıklayın"
-          >
-            <Anchor size={11} />
-            <span>{activeDrawTool === 'anchoredVwap' ? 'Muma Tıklayın...' : '+ Çapa VWAP'}</span>
-          </button>
-
-          {/* 📐 Ölçüm Cetveli */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveDrawTool(prev => prev === 'measure' ? null : 'measure');
-              setShowDrawingsList(false);
-              setTrendStartPoint(null);
-              setRectStartPoint(null);
-              setChannelPoints([]);
-              setMeasureStartPoint(null);
-            }}
-            className={`chip-btn ${activeDrawTool === 'measure' ? 'active' : ''}`}
-            style={getDrawingButtonStyles('measure')}
-            title="Ölçüm Cetveli: İki nokta arasındaki fiyat farkı, % değişim ve bar sayısını ölçer"
-          >
-            <Ruler size={11} />
-            <span>{activeDrawTool === 'measure' ? (measureStartPoint ? 'Bitiş Noktası...' : 'Başlangıç...') : '📐 Cetvel'}</span>
-          </button>
-
-          {/* Çizimlerim Listesi & Temizle */}
-          {totalDrawingsCount > 0 && (
-            <div style={{ position: 'relative' }} ref={drawingsListRef}>
-              <button
-                type="button"
-                onClick={() => setShowDrawingsList(prev => !prev)}
-                className="chip-btn"
-                style={{ 
-                  fontSize: 10, 
-                  padding: '3px 8px', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: 4, 
-                  background: isLight ? 'rgba(2, 132, 199, 0.12)' : 'rgba(56, 189, 248, 0.1)', 
-                  borderColor: isLight ? '#0284c7' : '#38bdf8', 
-                  color: isLight ? '#0284c7' : '#38bdf8',
-                  fontWeight: 700 
-                }}
-              >
-                <span>✏️ Çizimler ({totalDrawingsCount})</span>
-              </button>
-
-              {/* Çizimler Açılır Menü */}
-              {showDrawingsList && (
-                <div 
-                  style={{ 
-                    position: 'absolute', 
-                    top: '100%', 
-                    right: 0, 
-                    marginTop: 6, 
-                    width: 260, 
-                    background: isLight ? '#ffffff' : '#090d1a', 
-                    border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(56, 189, 248, 0.35)', 
-                    borderRadius: 8, 
-                    padding: 8, 
-                    zIndex: 9999,
-                    boxShadow: isLight ? '0 10px 25px rgba(0,0,0,0.12)' : '0 10px 25px rgba(0,0,0,0.8)'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingBottom: 4, borderBottom: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.1)' }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 700, color: isLight ? '#0284c7' : '#38bdf8' }}>Kayıtlı Çizimler ({totalDrawingsCount})</span>
-                    <button 
-                      type="button" 
-                      onClick={clearAllDrawings}
-                      style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3, fontWeight: 600 }}
-                    >
-                      <Trash2 size={11} />
-                      <span>Tümünü Sil</span>
-                    </button>
-                  </div>
-
-                  <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {drawings.horizontals.map(h => (
-                      <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
-                        <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Yatay: <strong>{h.price}</strong></span>
-                        <button type="button" onClick={() => deleteHorizontal(h.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-
-                    {(drawings.rays || []).map(r => (
-                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
-                        <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Işın: <strong>{r.price}</strong></span>
-                        <button type="button" onClick={() => deleteRay(r.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-
-                    {drawings.trendlines.map(t => (
-                      <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
-                        <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Trend: {t.p1.price} ➔ {t.p2.price}</span>
-                        <button type="button" onClick={() => deleteTrendline(t.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-
-                    {(drawings.rectangles || []).map(rect => (
-                      <div key={rect.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
-                        <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Bölge: {rect.p1.price} - {rect.p2.price}</span>
-                        <button type="button" onClick={() => deleteRectangle(rect.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-
-                    {(drawings.channels || []).map(ch => (
-                      <div key={ch.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
-                        <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Kanal: {ch.p1.price} ➔ {ch.p2.price}</span>
-                        <button type="button" onClick={() => deleteChannel(ch.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-
-                    {(drawings.anchoredVwaps || []).map(av => (
-                      <div key={av.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
-                        <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Çapa VWAP: {formatAvwapTime(av.time, chartInterval) || av.time}</span>
-                        <button type="button" onClick={() => deleteAnchoredVwap(av.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* 📷 Fotoğraf / Ekran Alıntısı (Snapshot) */}
           <button
@@ -6669,6 +6487,289 @@ export default function NativeProChart({
         </div>
       )}
 
+      {/* 🧰 TRADINGVIEW-STYLE WORKSPACE: LEFT VERTICAL DRAWING RAIL + CHART STACK */}
+      <div style={{ display: 'flex', flex: 1, width: '100%', minHeight: 0, overflow: 'hidden' }}>
+        {/* Left Vertical Drawing Toolbar (42px) */}
+        <aside
+          aria-label="Çizim Araçları"
+          style={{
+            width: 42,
+            minWidth: 42,
+            flexShrink: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 4,
+            padding: '8px 4px',
+            background: isLight ? '#f8fafc' : '#050814',
+            borderRight: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.08)',
+            zIndex: 25
+          }}
+        >
+          {(() => {
+            const tvBtn = (isActive, accent = '#38bdf8') => ({
+              width: 32,
+              height: 32,
+              borderRadius: 6,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'all 0.14s ease',
+              border: isActive
+                ? `1px solid ${accent}`
+                : '1px solid transparent',
+              background: isActive
+                ? (isLight ? `${accent}22` : `${accent}26`)
+                : 'transparent',
+              color: isActive
+                ? (isLight && accent === '#38bdf8' ? '#0284c7' : accent)
+                : (isLight ? '#475569' : '#94a3b8')
+            });
+            const dividerStyle = {
+              width: 22,
+              height: 1,
+              background: isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.1)',
+              margin: '3px 0'
+            };
+
+            return (
+              <>
+                {/* İmleç / Seçim Modu */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool(null)}
+                  style={tvBtn(!activeDrawTool, '#38bdf8')}
+                  title="İmleç / Normal Mod (ESC)"
+                >
+                  <MousePointer2 size={15} />
+                </button>
+
+                <div style={dividerStyle} />
+
+                {/* Trend Çizgisi */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool('trendline')}
+                  style={tvBtn(activeDrawTool === 'trendline', '#38bdf8')}
+                  title="Trend Çizgisi (2 Nokta)"
+                >
+                  <TrendingUp size={15} />
+                </button>
+
+                {/* Yatay Seviye */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool('horizontal')}
+                  style={tvBtn(activeDrawTool === 'horizontal', '#38bdf8')}
+                  title="Yatay Destek / Direnç Çizgisi"
+                >
+                  <Minus size={15} />
+                </button>
+
+                {/* Yatay Işın */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool('ray')}
+                  style={tvBtn(activeDrawTool === 'ray', '#38bdf8')}
+                  title="Yatay Işın (Sağa Uzanan)"
+                >
+                  <ArrowRight size={15} />
+                </button>
+
+                {/* Paralel Kanal */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool('channel')}
+                  style={tvBtn(activeDrawTool === 'channel', '#a78bfa')}
+                  title="Paralel Kanal (3 Nokta)"
+                >
+                  <Layers size={15} />
+                </button>
+
+                {/* Dikdörtgen / Arz-Talep Bölgesi */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool('rectangle')}
+                  style={tvBtn(activeDrawTool === 'rectangle', '#38bdf8')}
+                  title="Arz / Talep / Konsolidasyon Bölgesi"
+                >
+                  <Square size={14} />
+                </button>
+
+                {/* Çapalı VWAP */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool('anchoredVwap')}
+                  style={tvBtn(activeDrawTool === 'anchoredVwap', '#06b6d4')}
+                  title="Çapalı VWAP (Muma Tıkla)"
+                >
+                  <Anchor size={14} />
+                </button>
+
+                <div style={dividerStyle} />
+
+                {/* 📏 Ölçüm Cetveli */}
+                <button
+                  type="button"
+                  onClick={() => selectDrawTool('measure')}
+                  style={tvBtn(activeDrawTool === 'measure', '#f59e0b')}
+                  title="Ölçüm Cetveli: Fiyat farkı, % değişim ve bar sayısını ölç"
+                >
+                  <Ruler size={15} />
+                </button>
+
+                {/* 🧲 Mıknatıs Modu (OHLC Fitil / Kapanış Yakalama) */}
+                <button
+                  type="button"
+                  onClick={toggleMagnetMode}
+                  style={tvBtn(magnetMode, '#10b981')}
+                  title={magnetMode ? 'Mıknatıs AÇIK (OHLC Fitil/Kapanış Yakalama Aktif) — Kapatmak için tıkla' : 'Mıknatıs KAPALI — Çizimleri mum fitillerine/kapanışına kilitlemek için aç'}
+                >
+                  <Magnet size={15} />
+                </button>
+
+                {totalDrawingsCount > 0 && (
+                  <>
+                    <div style={dividerStyle} />
+
+                    {/* Kayıtlı Çizimler Listesi (Sağa Açılır) */}
+                    <div style={{ position: 'relative' }} ref={drawingsListRef}>
+                      <button
+                        type="button"
+                        onClick={() => setShowDrawingsList(prev => !prev)}
+                        style={{ ...tvBtn(showDrawingsList, '#38bdf8'), position: 'relative' }}
+                        title={`Kayıtlı Çizimler (${totalDrawingsCount})`}
+                      >
+                        <List size={15} />
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: 1,
+                            right: 1,
+                            minWidth: 14,
+                            height: 14,
+                            borderRadius: 99,
+                            background: '#0284c7',
+                            color: '#ffffff',
+                            fontSize: 8.5,
+                            fontWeight: 800,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '0 3px',
+                            lineHeight: 1
+                          }}
+                        >
+                          {totalDrawingsCount}
+                        </span>
+                      </button>
+
+                      {showDrawingsList && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: '100%',
+                            marginLeft: 8,
+                            width: 265,
+                            background: isLight ? '#ffffff' : '#090d1a',
+                            border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(56, 189, 248, 0.35)',
+                            borderRadius: 8,
+                            padding: 8,
+                            zIndex: 9999,
+                            boxShadow: isLight ? '0 10px 25px rgba(0,0,0,0.14)' : '0 10px 25px rgba(0,0,0,0.85)'
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingBottom: 4, borderBottom: isLight ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.1)' }}>
+                            <span style={{ fontSize: 10.5, fontWeight: 700, color: isLight ? '#0284c7' : '#38bdf8' }}>Kayıtlı Çizimler ({totalDrawingsCount})</span>
+                            <button
+                              type="button"
+                              onClick={clearAllDrawings}
+                              style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', fontSize: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3, fontWeight: 600 }}
+                            >
+                              <Trash2 size={11} />
+                              <span>Tümünü Sil</span>
+                            </button>
+                          </div>
+
+                          <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            {drawings.horizontals.map(h => (
+                              <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
+                                <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Yatay: <strong>{h.price}</strong></span>
+                                <button type="button" onClick={() => deleteHorizontal(h.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ))}
+
+                            {(drawings.rays || []).map(r => (
+                              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
+                                <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Işın: <strong>{r.price}</strong></span>
+                                <button type="button" onClick={() => deleteRay(r.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ))}
+
+                            {drawings.trendlines.map(t => (
+                              <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
+                                <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Trend: {t.p1.price} ➔ {t.p2.price}</span>
+                                <button type="button" onClick={() => deleteTrendline(t.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ))}
+
+                            {(drawings.rectangles || []).map(rect => (
+                              <div key={rect.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
+                                <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Bölge: {rect.p1.price} - {rect.p2.price}</span>
+                                <button type="button" onClick={() => deleteRectangle(rect.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ))}
+
+                            {(drawings.channels || []).map(ch => (
+                              <div key={ch.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
+                                <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Kanal: {ch.p1.price} ➔ {ch.p2.price}</span>
+                                <button type="button" onClick={() => deleteChannel(ch.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ))}
+
+                            {(drawings.anchoredVwaps || []).map(av => (
+                              <div key={av.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)', border: isLight ? '1px solid #e2e8f0' : 'none', padding: '4px 6px', borderRadius: 4, fontSize: 10 }}>
+                                <span style={{ color: isLight ? '#1e293b' : '#cbd5e1' }}>Çapa VWAP: {formatAvwapTime(av.time, chartInterval) || av.time}</span>
+                                <button type="button" onClick={() => deleteAnchoredVwap(av.id)} style={{ background: 'transparent', border: 'none', color: isLight ? '#dc2626' : '#f87171', cursor: 'pointer' }}>
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Tüm Çizimleri Sil */}
+                    <button
+                      type="button"
+                      onClick={clearAllDrawings}
+                      style={{ ...tvBtn(false, '#ef4444'), color: isLight ? '#dc2626' : '#f87171' }}
+                      title="Bu grafikteki tüm çizimleri temizle"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </>
+                )}
+              </>
+            );
+          })()}
+        </aside>
+
+        {/* Right Column: Main Chart + RSI + MACD Stack */}
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
       {/* 📊 MAIN CHART & SPLIT SCREEN CONTAINER */}
       <div style={{ display: 'flex', flex: 1, width: '100%', minHeight: 350, overflow: 'hidden' }}>
         {/* Primary Chart Canvas Wrapper + SVG Overlay */}
@@ -8237,6 +8338,8 @@ export default function NativeProChart({
           </div>
         </>
       )}
+        </div>
+      </div>
 
       {/* ℹ️ FOOTER HINT BAR */}
       <div 
