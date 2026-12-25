@@ -35,10 +35,14 @@ import {
   Check,
   Sparkles,
   Magnet,
-  MousePointer2
+  MousePointer2,
+  Code2,
+  Wrench
 } from 'lucide-react';
 import { db } from '../firebase';
-import { doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, collection, deleteDoc } from 'firebase/firestore';
+import { calcHknToolkit, runCustomPineIndicator } from '../utils/pineEngine';
+import PineStudioModal from './PineStudioModal';
 
 // Math calculation helpers for Indicators
 // Smart price precision helper for both stocks ($100+) and sub-dollar cryptos ($0.01 - $1.00)
@@ -2346,6 +2350,127 @@ export default function NativeProChart({
   const [svgHorizontals, setSvgHorizontals] = useState([]);
   const [svgMeasurement, setSvgMeasurement] = useState(null);
 
+  // 🛠️ Hkn Trading Toolkit (Exact Pine v6 Engine) & 📜 Pine Stüdyo State
+  const [hknEnabled, setHknEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem('terminal_hkn_toolkit_enabled');
+      return saved === null ? true : saved === 'true';
+    } catch { return true; }
+  });
+  const [hknOptions, setHknOptions] = useState(() => {
+    try {
+      const saved = localStorage.getItem('terminal_hkn_toolkit_opts');
+      if (saved) return { showSr: true, srLen: 30, showCor: false, correctionPct: 5, ...JSON.parse(saved) };
+    } catch {}
+    return { showSr: true, srLen: 30, showCor: false, correctionPct: 5 };
+  });
+  const hknEnabledRef = useRef(hknEnabled);
+  hknEnabledRef.current = hknEnabled;
+  const hknOptionsRef = useRef(hknOptions);
+  hknOptionsRef.current = hknOptions;
+  const hknDataRef = useRef({ srZones: [], correctionBoxes: [] });
+  const [svgHknZones, setSvgHknZones] = useState([]);
+  const [svgHknCorrBoxes, setSvgHknCorrBoxes] = useState([]);
+
+  const [showPineStudio, setShowPineStudio] = useState(false);
+  const [customIndicators, setCustomIndicators] = useState(() => {
+    try {
+      const saved = localStorage.getItem('terminal_custom_pine_indicators_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  });
+  const customSeriesListRef = useRef([]);
+
+  const handleToggleHkn = useCallback(() => {
+    setHknEnabled(prev => {
+      const next = !prev;
+      try { localStorage.setItem('terminal_hkn_toolkit_enabled', String(next)); } catch {}
+      return next;
+    });
+  }, []);
+
+  const handleUpdateHknOptions = useCallback((patch) => {
+    setHknOptions(prev => {
+      const next = { ...prev, ...patch };
+      try { localStorage.setItem('terminal_hkn_toolkit_opts', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }, []);
+
+  // Cloud Firestore real-time sync for custom Pine Script indicators
+  useEffect(() => {
+    let unsub = null;
+    try {
+      const colRef = collection(db, 'custom_indicators');
+      unsub = onSnapshot(colRef, (snap) => {
+        const list = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (data && data.jsBody) {
+            list.push({ id: docSnap.id, ...data });
+          }
+        });
+        list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        setCustomIndicators(list);
+        try { localStorage.setItem('terminal_custom_pine_indicators_v1', JSON.stringify(list)); } catch {}
+      }, (err) => {
+        console.warn('custom_indicators sync warning:', err?.message);
+      });
+    } catch (e) {
+      console.warn('Firestore custom_indicators init skipped:', e?.message);
+    }
+    return () => { if (typeof unsub === 'function') unsub(); };
+  }, []);
+
+  const handleSaveCustomIndicator = useCallback(async (newInd) => {
+    setCustomIndicators(prev => {
+      const next = [newInd, ...prev.filter(i => i.id !== newInd.id)];
+      try { localStorage.setItem('terminal_custom_pine_indicators_v1', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    try {
+      await setDoc(doc(db, 'custom_indicators', newInd.id), newInd);
+    } catch (err) {
+      console.warn('Custom indicator Firestore save failed:', err?.message);
+    }
+  }, []);
+
+  const handleToggleCustomIndicator = useCallback(async (id) => {
+    let updatedItem = null;
+    setCustomIndicators(prev => {
+      const next = prev.map(ind => {
+        if (ind.id === id) {
+          updatedItem = { ...ind, enabled: !ind.enabled };
+          return updatedItem;
+        }
+        return ind;
+      });
+      try { localStorage.setItem('terminal_custom_pine_indicators_v1', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    if (updatedItem) {
+      try {
+        await setDoc(doc(db, 'custom_indicators', id), { enabled: updatedItem.enabled }, { merge: true });
+      } catch (err) {
+        console.warn('Custom indicator toggle sync failed:', err?.message);
+      }
+    }
+  }, []);
+
+  const handleDeleteCustomIndicator = useCallback(async (id) => {
+    setCustomIndicators(prev => {
+      const next = prev.filter(ind => ind.id !== id);
+      try { localStorage.setItem('terminal_custom_pine_indicators_v1', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    try {
+      await deleteDoc(doc(db, 'custom_indicators', id));
+    } catch (err) {
+      console.warn('Custom indicator Firestore delete failed:', err?.message);
+    }
+  }, []);
+
   const [selectedTrendlineId, setSelectedTrendlineId] = useState(null);
   const [selectedRayId, setSelectedRayId] = useState(null);
   const [selectedRectId, setSelectedRectId] = useState(null);
@@ -3227,6 +3352,69 @@ export default function NativeProChart({
       }
     } else {
       setSvgMeasurement(null);
+    }
+
+    // 🛠️ Project Hkn Trading Toolkit S/R ATR Zones & ROC Correction Boxes
+    if (hknEnabledRef.current && hknDataRef.current) {
+      const containerWidth = chartContainerRef.current ? chartContainerRef.current.clientWidth : 800;
+      const rightEdge = Math.max(120, containerWidth - 78);
+
+      const projectedZones = (hknDataRef.current.srZones || []).map(z => {
+        const yLevel = series.priceToCoordinate(z.level);
+        const yTop = series.priceToCoordinate(z.top);
+        const yBottom = series.priceToCoordinate(z.bottom);
+        if (yLevel === null || yTop === null || yBottom === null || isNaN(yLevel)) return null;
+
+        let lineX1 = z.lineStartTime ? getCoordinateForPoint(z.lineStartTime) : 0;
+        let boxX1 = z.boxLeftTime ? getCoordinateForPoint(z.boxLeftTime) : 0;
+        if (lineX1 === null) lineX1 = 0;
+        if (boxX1 === null) boxX1 = 0;
+
+        const clampedLineX1 = Math.max(0, Math.min(rightEdge, lineX1));
+        const clampedBoxX1 = Math.max(0, Math.min(rightEdge, boxX1));
+        const boxTop = Math.min(yTop, yBottom);
+        const boxHeight = Math.max(4, Math.abs(yBottom - yTop));
+
+        return {
+          id: z.id,
+          level: z.level,
+          levelLabel: String(roundPriceSmart(z.level)),
+          lineX1: clampedLineX1,
+          boxX1: clampedBoxX1,
+          rightEdge,
+          yLevel,
+          boxTop,
+          boxHeight,
+          isSupport: z.isSupport,
+          isSolid: z.isSolid
+        };
+      }).filter(Boolean);
+      setSvgHknZones(projectedZones);
+
+      const projectedCor = (hknDataRef.current.correctionBoxes || []).map(b => {
+        const yTop = series.priceToCoordinate(b.top);
+        const yBottom = series.priceToCoordinate(b.bottom);
+        if (yTop === null || yBottom === null || isNaN(yTop)) return null;
+        let x1 = b.leftTime ? getCoordinateForPoint(b.leftTime) : null;
+        let x2 = b.rightTime ? getCoordinateForPoint(b.rightTime) : null;
+        if (x1 === null && x2 === null) return null;
+        if (x1 === null) x1 = 0;
+        if (x2 === null) x2 = rightEdge;
+        const left = Math.max(0, Math.min(x1, x2));
+        const right = Math.min(rightEdge, Math.max(x1, x2));
+        if (right <= left) return null;
+        return {
+          id: b.id,
+          x: left,
+          y: Math.min(yTop, yBottom),
+          width: Math.max(4, right - left),
+          height: Math.max(4, Math.abs(yBottom - yTop))
+        };
+      }).filter(Boolean);
+      setSvgHknCorrBoxes(projectedCor);
+    } else {
+      setSvgHknZones([]);
+      setSvgHknCorrBoxes([]);
     }
   }, [getCoordinateForPoint]);
 
@@ -4185,6 +4373,7 @@ export default function NativeProChart({
       candleMarkersPluginRef.current = null;
       rsiMarkersPluginRef.current = null;
       rsiMaSeriesRef.current = null;
+      customSeriesListRef.current = [];
       if (chartInstanceRef.current) {
         chartInstanceRef.current.remove();
         chartInstanceRef.current = null;
@@ -4668,6 +4857,77 @@ export default function NativeProChart({
       syncHorizontalPriceLines();
     }, 150);
   }, [candles, candleType, indicators, indicatorSettings, activeHolding, isBist]);
+
+  // 🛠️ Recompute Hkn Trading Toolkit S/R ATR Zones & Correction Boxes
+  useEffect(() => {
+    if (!hknEnabled || !Array.isArray(candles) || candles.length < 40) {
+      hknDataRef.current = { srZones: [], correctionBoxes: [] };
+      setSvgHknZones([]);
+      setSvgHknCorrBoxes([]);
+      return;
+    }
+    hknDataRef.current = calcHknToolkit(candles, hknOptions);
+    recalcSvgLines();
+    const t = setTimeout(() => recalcSvgLines(), 80);
+    return () => clearTimeout(t);
+  }, [candles, hknEnabled, hknOptions, chartInterval, chartTheme, recalcSvgLines]);
+
+  // 📜 Render Enabled Custom Pine Script Indicators onto Main Chart
+  useEffect(() => {
+    const mainChart = chartInstanceRef.current;
+    if (!mainChart) return;
+
+    // Clean up previous custom series
+    if (customSeriesListRef.current.length > 0) {
+      customSeriesListRef.current.forEach(s => {
+        try { mainChart.removeSeries(s); } catch {}
+      });
+      customSeriesListRef.current = [];
+    }
+
+    if (!Array.isArray(candles) || candles.length < 5) return;
+    const enabledList = (customIndicators || []).filter(ind => ind && ind.enabled && ind.jsBody);
+    if (enabledList.length === 0) return;
+
+    const samplePrice = candles[candles.length - 1]?.close || 100;
+    const smartFmt = getSmartPriceFormat(samplePrice);
+
+    enabledList.forEach(ind => {
+      const res = runCustomPineIndicator(ind.jsBody, candles);
+      if (res.error || !Array.isArray(res.plots) || res.plots.length === 0) return;
+
+      res.plots.forEach(plot => {
+        try {
+          const isOverlay = ind.overlay !== false;
+          const seriesOpts = {
+            color: plot.color || '#38bdf8',
+            lineWidth: Math.min(4, Math.max(1, Number(plot.lineWidth) || 2)),
+            priceLineVisible: false,
+            lastValueVisible: isOverlay,
+            title: plot.name || ind.name || ''
+          };
+          if (isOverlay) {
+            seriesOpts.priceFormat = smartFmt;
+          } else {
+            seriesOpts.priceScaleId = `pine_${ind.id}`;
+          }
+          const lineSeries = mainChart.addSeries(LineSeries, seriesOpts);
+          if (!isOverlay) {
+            try {
+              mainChart.priceScale(`pine_${ind.id}`).applyOptions({
+                visible: false,
+                scaleMargins: { top: 0.72, bottom: 0.04 }
+              });
+            } catch {}
+          }
+          lineSeries.setData(plot.data);
+          customSeriesListRef.current.push(lineSeries);
+        } catch (err) {
+          console.warn('Custom Pine plot render error:', ind.name, err?.message);
+        }
+      });
+    });
+  }, [customIndicators, candles, indicators, indicatorSettings.rsiPeriod, indicatorSettings.rsiMaPeriod, chartInterval, chartTheme]);
 
   // Resolve chart time and future logicalOffset from pixel X coordinate with intelligent future projection
   const resolvePointFromCoordinate = useCallback((x) => {
@@ -6109,6 +6369,50 @@ export default function NativeProChart({
             <Sliders size={11} />
             <span>Ayarlar</span>
           </button>
+
+          {/* 🛠️ Hkn Trading Toolkit (S/R ATR + Polarite Dönüşümü) */}
+          <button
+            type="button"
+            onClick={handleToggleHkn}
+            className="chip-btn"
+            style={{
+              fontSize: 9.5,
+              padding: '2px 7px',
+              color: hknEnabled ? '#10b981' : (isLight ? '#475569' : '#94a3b8'),
+              borderColor: hknEnabled ? 'rgba(16, 185, 129, 0.55)' : (isLight ? '#cbd5e1' : 'rgba(255,255,255,0.14)'),
+              background: hknEnabled ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 3,
+              fontWeight: hknEnabled ? 700 : 500
+            }}
+            title="Hkn Trading Toolkit (Büyük Mum S/R ATR Bölgeleri + Polarite Dönüşümü) — Aç/Kapat"
+          >
+            <Wrench size={10} />
+            <span>Hkn Toolkit</span>
+          </button>
+
+          {/* 📜 Pine Stüdyo (Özel Pine Script Ekle & Yönet) */}
+          <button
+            type="button"
+            onClick={() => setShowPineStudio(true)}
+            className="chip-btn"
+            style={{
+              fontSize: 9.5,
+              padding: '2px 7px',
+              color: '#c084fc',
+              borderColor: 'rgba(192, 132, 252, 0.42)',
+              background: 'rgba(168, 85, 247, 0.12)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 3,
+              fontWeight: 700
+            }}
+            title="Pine Script v4/v5/v6 Kodunu Yapıştır, Yapay Zeka ile Dönüştür & Hkn Toolkit Ayarları"
+          >
+            <Code2 size={11} />
+            <span>Pine Stüdyo{customIndicators.length > 0 ? ` (${customIndicators.filter(i => i.enabled).length}/${customIndicators.length})` : ''}</span>
+          </button>
         </div>
 
         {/* Right: Ekran Görüntüsü, Çift Grafik, Liste, Sıfırla, Tam Ekran & Tema */}
@@ -6959,6 +7263,78 @@ export default function NativeProChart({
           onPointerMove={handleEndpointPointerMove}
           onPointerUp={handleEndpointPointerUp}
         >
+          {/* 🛠️ Hkn Trading Toolkit — ROC(15) Correction % Blue Boxes & S/R ATR Polarity Zones */}
+          <g style={{ pointerEvents: 'none' }}>
+            {svgHknCorrBoxes.map(b => (
+              <rect
+                key={b.id}
+                x={b.x}
+                y={b.y}
+                width={b.width}
+                height={b.height}
+                fill="rgba(33, 149, 243, 0.22)"
+                stroke="rgba(56, 189, 248, 0.45)"
+                strokeWidth={1}
+                rx={2}
+              />
+            ))}
+
+            {svgHknZones.map(z => {
+              const boxFill = z.isSupport
+                ? (isLight ? 'rgba(0, 200, 100, 0.20)' : 'rgba(0, 230, 119, 0.22)')
+                : (isLight ? 'rgba(239, 68, 68, 0.20)' : 'rgba(255, 82, 82, 0.22)');
+              const borderCol = z.isSupport ? 'rgba(0, 230, 119, 0.5)' : 'rgba(255, 82, 82, 0.5)';
+              const lineCol = isLight ? 'rgba(15, 23, 42, 0.80)' : 'rgba(226, 232, 240, 0.85)';
+              const tagBg = z.isSupport ? 'rgba(16, 185, 129, 0.88)' : 'rgba(239, 68, 68, 0.88)';
+              const boxW = Math.max(0, z.rightEdge - z.boxX1);
+
+              return (
+                <g key={z.id}>
+                  {boxW > 2 && (
+                    <rect
+                      x={z.boxX1}
+                      y={z.boxTop}
+                      width={boxW}
+                      height={z.boxHeight}
+                      fill={boxFill}
+                      stroke={borderCol}
+                      strokeWidth={0.6}
+                    />
+                  )}
+                  <line
+                    x1={z.lineX1}
+                    y1={z.yLevel}
+                    x2={z.rightEdge}
+                    y2={z.yLevel}
+                    stroke={lineCol}
+                    strokeWidth={z.isSolid ? 1.4 : 1.1}
+                    strokeDasharray={z.isSolid ? undefined : '5 4'}
+                  />
+                  {/* Compact S/R Price Badge on Right Edge */}
+                  <rect
+                    x={z.rightEdge - 58}
+                    y={z.yLevel - 8}
+                    width={56}
+                    height={16}
+                    rx={3}
+                    fill={tagBg}
+                  />
+                  <text
+                    x={z.rightEdge - 30}
+                    y={z.yLevel + 3.5}
+                    textAnchor="middle"
+                    fill="#ffffff"
+                    fontSize={9}
+                    fontWeight={700}
+                    fontFamily="monospace"
+                  >
+                    {z.isSupport ? 'S ' : 'R '}{z.levelLabel}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+
           {/* Render Persistent Trendlines */}
           {svgTrendlines.map(t => {
             if (!t.valid) return null;
@@ -9612,6 +9988,23 @@ export default function NativeProChart({
             </div>
           </div>
         </div>
+      )}
+
+      {/* 📜 Pine Script Stüdyo & Hkn Trading Toolkit Modal */}
+      {showPineStudio && (
+        <PineStudioModal
+          isLight={isLight}
+          candles={candles}
+          hknEnabled={hknEnabled}
+          onToggleHkn={handleToggleHkn}
+          hknOptions={hknOptions}
+          onUpdateHknOptions={handleUpdateHknOptions}
+          customIndicators={customIndicators}
+          onSaveCustomIndicator={handleSaveCustomIndicator}
+          onToggleCustomIndicator={handleToggleCustomIndicator}
+          onDeleteCustomIndicator={handleDeleteCustomIndicator}
+          onClose={() => setShowPineStudio(false)}
+        />
       )}
 
     </div>
