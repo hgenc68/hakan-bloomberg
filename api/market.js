@@ -422,83 +422,142 @@ async function translateToTurkish(text) {
   return clean;
 }
 
-// Fast 1-call batch translator (uses Gemini Flash Lite if GEMINI_API_KEY exists, avoiding AWS/Netlify 429 rate-limits)
+// Fast multi-provider batch translator (Gemini Flash + MyMemory + Google Translate fallback)
+let lastTranslationDebug = { provider: 'none', englishCount: 0, translatedCount: 0, lastErr: '' };
+
+async function translateViaMyMemory(text) {
+  try {
+    const res = await fetchWithTimeout(
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=en|tr`,
+      { headers: { 'User-Agent': 'Mozilla/5.0' } },
+      3500
+    );
+    if (!res.ok) return '';
+    const json = await res.json();
+    const tr = json?.responseData?.translatedText;
+    if (typeof tr === 'string' && tr.trim().length > 3 && !/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(tr)) {
+      return tr.trim();
+    }
+  } catch {}
+  return '';
+}
+
 async function batchTranslateNewsToTurkish(items) {
   if (!Array.isArray(items) || items.length === 0) return;
 
-  const uniqueTexts = [];
+  // Prioritize translating ALL English headlines first, then concise summaries (max 220 chars)
+  const titleTexts = [];
+  const summaryTexts = [];
   const seen = new Set();
+
   for (const item of items) {
-    if (item.title && isLikelyEnglishText(item.title) && !newsTranslationCache.has(item.title.trim()) && !seen.has(item.title.trim())) {
-      seen.add(item.title.trim());
-      uniqueTexts.push(item.title.trim());
+    const t = (item.title || '').trim();
+    if (t && isLikelyEnglishText(t) && !newsTranslationCache.has(t) && !seen.has(t)) {
+      seen.add(t);
+      titleTexts.push(t);
     }
-    if (item.summary && isLikelyEnglishText(item.summary) && !newsTranslationCache.has(item.summary.trim()) && !seen.has(item.summary.trim())) {
-      seen.add(item.summary.trim());
-      uniqueTexts.push(item.summary.trim());
+  }
+  for (const item of items) {
+    const s = (item.summary || '').trim();
+    if (s && isLikelyEnglishText(s) && !newsTranslationCache.has(s) && !seen.has(s)) {
+      seen.add(s);
+      summaryTexts.push(s);
     }
   }
 
-  if (uniqueTexts.length === 0) return;
-
+  const allTargets = [...titleTexts, ...summaryTexts.slice(0, 12)];
   const apiKey = process.env.GEMINI_API_KEY;
+  lastTranslationDebug = {
+    apiKeyPresent: Boolean(apiKey),
+    provider: 'none',
+    englishCount: allTargets.length,
+    translatedCount: 0,
+    lastErr: ''
+  };
+
+  if (allTargets.length === 0) return;
+
+  // 1. Primary: Gemini Flash (compact numbered lines — zero JSON parse fragility!)
   if (apiKey) {
-    try {
-      const payloadMap = {};
-      uniqueTexts.forEach((txt, i) => { payloadMap[String(i)] = txt; });
-      const prompt = `Aşağıdaki İngilizce finans/ekonomi haber başlıklarını ve özetlerini doğal, akıcı ve profesyonel finans Türkçesine çevir.
-Hisse sembollerini (NVDA, AAPL, BTC, FED, ECB vb.) ve sayısal değerleri aynen koru.
-SADECE aynı anahtarlarla ("0", "1", ...) geçerli bir JSON nesnesi döndür, başka açıklama yazma.
+    const numberedInput = allTargets.map((txt, i) => `[${i}] ${txt.replace(/\s+/g, ' ').slice(0, 260)}`).join('\n');
+    const prompt = `Aşağıdaki numaralı İngilizce finans haberlerini doğal, akıcı finans Türkçesine çevir.
+Hisse sembollerini (NVDA, AAPL, BTC, FED, ECB vb.) ve sayıları aynen koru.
+SADECE aynı numaralarla "[0] Türkçe çeviri" formatında satır satır döndür. Başka hiçbir açıklama ekleme.
 
-${JSON.stringify(payloadMap)}`;
+${numberedInput}`;
 
-      const models = ['gemini-flash-lite-latest', 'gemini-2.5-flash'];
-      for (const model of models) {
-        try {
-          const res = await fetchWithTimeout(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: {
-                  temperature: 0.1,
-                  maxOutputTokens: 4096,
-                  responseMimeType: 'application/json'
-                }
-              })
-            },
-            7000
-          );
-          if (!res.ok) continue;
-          const json = await res.json();
-          const rawText = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-          if (!rawText) continue;
-          const fenced = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
-          const candidate = fenced ? fenced[1].trim() : rawText;
-          const first = candidate.indexOf('{');
-          const last = candidate.lastIndexOf('}');
-          if (first === -1 || last <= first) continue;
-          const translatedMap = JSON.parse(candidate.slice(first, last + 1));
-          let count = 0;
-          uniqueTexts.forEach((orig, i) => {
-            const tr = translatedMap[String(i)];
-            if (typeof tr === 'string' && tr.trim().length > 3) {
-              newsTranslationCache.set(orig, tr.trim());
+    const models = ['gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+    for (const model of models) {
+      try {
+        const res = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.1, maxOutputTokens: 4096 }
+            })
+          },
+          11000
+        );
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          lastTranslationDebug.lastErr = `${model} HTTP ${res.status}: ${errTxt.slice(0, 120)}`;
+          continue;
+        }
+        const json = await res.json();
+        const rawText = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n').trim();
+        if (!rawText) {
+          lastTranslationDebug.lastErr = `${model}: empty text`;
+          continue;
+        }
+
+        let count = 0;
+        const lines = rawText.split(/\r?\n/);
+        for (const line of lines) {
+          const m = line.match(/^\s*\[(\d+)\]\s*(.+)$/);
+          if (m) {
+            const idx = Number(m[1]);
+            const tr = m[2].trim();
+            if (idx >= 0 && idx < allTargets.length && tr.length > 3) {
+              newsTranslationCache.set(allTargets[idx], tr);
               count++;
             }
-          });
-          if (count > 0) return;
-        } catch {}
+          }
+        }
+        if (count > 0) {
+          lastTranslationDebug.provider = model;
+          lastTranslationDebug.translatedCount = count;
+          return;
+        }
+        lastTranslationDebug.lastErr = `${model}: parsed 0 lines`;
+      } catch (e) {
+        lastTranslationDebug.lastErr = `${model}: ${e.message}`;
       }
-    } catch {}
+    }
   }
 
-  // Fallback: translate remaining items with gentle batching (4 at a time) via Google Translate
-  const remaining = uniqueTexts.filter(t => !newsTranslationCache.has(t)).slice(0, 24);
-  for (let i = 0; i < remaining.length; i += 4) {
-    await Promise.all(remaining.slice(i, i + 4).map(t => translateToTurkish(t)));
+  // 2. Secondary fallback: Google Translate + MyMemory for titles only (fast, parallel cap 5)
+  const remaining = titleTexts.filter(t => !newsTranslationCache.has(t)).slice(0, 18);
+  let fallbackCount = 0;
+  for (let i = 0; i < remaining.length; i += 5) {
+    await Promise.all(
+      remaining.slice(i, i + 5).map(async (orig) => {
+        let tr = await translateToTurkish(orig);
+        if (!tr || tr === orig) {
+          tr = await translateViaMyMemory(orig);
+        }
+        if (tr && tr !== orig) {
+          newsTranslationCache.set(orig, tr);
+          fallbackCount++;
+        }
+      })
+    );
+  }
+  if (fallbackCount > 0) {
+    lastTranslationDebug.provider = 'fallback-gt-mymemory';
+    lastTranslationDebug.translatedCount = fallbackCount;
   }
 }
 
@@ -899,8 +958,8 @@ async function fetchMarketNews(forceRefresh = false) {
         const qb = (b.isQuestionTitle ? 3 : 0) + (b.impactScore || 0);
         return qb - qa;
       });
-    const trScrape = needScrapePool.filter(it => it.region === 'TR').slice(0, 8);
-    const globalScrape = needScrapePool.filter(it => it.region !== 'TR').slice(0, 8);
+    const trScrape = needScrapePool.filter(it => it.region === 'TR').slice(0, 3);
+    const globalScrape = needScrapePool.filter(it => it.region !== 'TR').slice(0, 3);
     const scrapeCandidates = [...trScrape, ...globalScrape];
 
     await Promise.all(
@@ -914,7 +973,7 @@ async function fetchMarketNews(forceRefresh = false) {
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
             }
-          }, 2600);
+          }, 1800);
           if (ar.ok) {
             const html = await ar.text();
             const extracted = extractArticleSummary(html, item.title);
@@ -3093,6 +3152,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         status: 'success',
         news,
+        translationDebug: lastTranslationDebug,
         timestamp: Date.now()
       });
     } catch (err) {
