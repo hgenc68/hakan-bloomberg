@@ -3544,6 +3544,7 @@ export default function NativeProChart({
       },
       rightPriceScale: {
         borderColor: isLight ? '#cbd5e1' : 'rgba(255, 255, 255, 0.1)',
+        minimumWidth: 76,
         autoScale: true,
         scaleMargins: {
           top: 0.08,
@@ -3736,7 +3737,8 @@ export default function NativeProChart({
         },
         rightPriceScale: {
           borderColor: isLight ? '#cbd5e1' : 'rgba(255, 255, 255, 0.08)',
-          scaleMargins: { top: 0.07, bottom: 0.02 },
+          minimumWidth: 76,
+          scaleMargins: { top: 0.14, bottom: 0.04 },
           autoScale: true
         },
         timeScale: {
@@ -3841,7 +3843,8 @@ export default function NativeProChart({
         },
         rightPriceScale: {
           borderColor: isLight ? '#cbd5e1' : 'rgba(255, 255, 255, 0.08)',
-          scaleMargins: { top: 0.1, bottom: 0.1 },
+          minimumWidth: 76,
+          scaleMargins: { top: 0.22, bottom: 0.1 },
           autoScale: true
         },
         timeScale: {
@@ -4473,7 +4476,8 @@ export default function NativeProChart({
             indicatorSettings.macdSlowPeriod || 26,
             indicatorSettings.macdSignalPeriod || 9
           );
-          const maxMacdAbs = macdRes.macdLine.reduce((mx, pt) => Math.max(mx, Math.abs(pt.value || 0)), 0);
+          const recentMacdSlice = macdRes.macdLine.slice(-120);
+          const maxMacdAbs = recentMacdSlice.reduce((mx, pt) => Math.max(mx, Math.abs(pt.value || 0)), 0);
           const macdFormat = getSmartPriceFormat(maxMacdAbs > 0 ? maxMacdAbs : latestRefPrice * 0.02);
           histSeriesRef.current.applyOptions({ priceFormat: macdFormat });
           macdLineSeriesRef.current.applyOptions({ priceFormat: macdFormat });
@@ -4481,6 +4485,9 @@ export default function NativeProChart({
           histSeriesRef.current.setData(macdRes.histogram);
           macdLineSeriesRef.current.setData(macdRes.macdLine);
           signalLineSeriesRef.current.setData(macdRes.signalLine);
+          try {
+            macdChartInstanceRef.current?.priceScale('right')?.applyOptions({ autoScale: true });
+          } catch {}
         }
       } catch (err) {
         console.warn('MACD data update error:', err);
@@ -6553,20 +6560,36 @@ export default function NativeProChart({
             </span>
           )}
 
-          {displayBar && (
+          {displayBar && (() => {
+            const hudFmt = (v) => {
+              const n = Number(v);
+              if (!Number.isFinite(n)) return '—';
+              const abs = Math.abs(n);
+              const dec = abs > 0 && abs < 0.05 ? 6 : abs > 0 && abs < 1 ? 5 : abs > 0 && abs < 10 ? 4 : 2;
+              return n.toFixed(dec);
+            };
+            const fmtVolShort = (v) => {
+              const n = Number(v) || 0;
+              if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+              if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+              if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+              return n.toLocaleString('tr-TR');
+            };
+            return (
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0, whiteSpace: 'nowrap' }}>
-              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>A: <strong style={{ color: isLight ? '#0f172a' : '#e2e8f0' }}>{displayBar.open?.toFixed(2)}</strong></span>
-              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>Y: <strong style={{ color: '#10b981' }}>{displayBar.high?.toFixed(2)}</strong></span>
-              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>D: <strong style={{ color: '#ef4444' }}>{displayBar.low?.toFixed(2)}</strong></span>
-              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>K: <strong style={{ color: barChangePct >= 0 ? '#10b981' : '#ef4444' }}>{displayBar.close?.toFixed(2)}</strong></span>
+              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>A: <strong style={{ color: isLight ? '#0f172a' : '#e2e8f0' }}>{hudFmt(displayBar.open)}</strong></span>
+              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>Y: <strong style={{ color: '#10b981' }}>{hudFmt(displayBar.high)}</strong></span>
+              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>D: <strong style={{ color: '#ef4444' }}>{hudFmt(displayBar.low)}</strong></span>
+              <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>K: <strong style={{ color: barChangePct >= 0 ? '#10b981' : '#ef4444' }}>{hudFmt(displayBar.close)}</strong></span>
               <span style={{ color: barChangePct >= 0 ? '#10b981' : '#ef4444', fontWeight: 700 }}>
                 {barChangePct >= 0 ? '+' : ''}{barChangePct.toFixed(2)}%
               </span>
               {displayBar.volume > 0 && (
-                <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>Hacim: <strong style={{ color: isLight ? '#0284c7' : '#38bdf8' }}>{displayBar.volume.toLocaleString('tr-TR')}</strong></span>
+                <span style={{ color: isLight ? '#64748b' : '#94a3b8' }}>Hacim: <strong style={{ color: isLight ? '#0284c7' : '#38bdf8' }}>{fmtVolShort(displayBar.volume)}</strong></span>
               )}
             </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* Drawing Mode Hint */}
