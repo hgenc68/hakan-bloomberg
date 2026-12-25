@@ -882,7 +882,7 @@ export default function ExecutivePortfolioSnapshot({
               }}
             >
               <span>POWERED BY</span>
-              <strong style={{ color: '#38bdf8' }}>BLOOMBERG TERMINAL • EXECUTIVE RÖNTGEN</strong>
+              <strong style={{ color: '#38bdf8' }}>H₂B TERMINAL • EXECUTIVE RÖNTGEN</strong>
             </div>
           </div>
         </div>

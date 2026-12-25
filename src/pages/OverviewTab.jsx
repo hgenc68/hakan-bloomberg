@@ -765,7 +765,7 @@ export default function OverviewTab() {
                   <span>📊 HAFTALIK PORTFÖY BÜLTENİ & YATIRIM RAPORU</span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                  Tarih: {new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })} • Bloomberg Terminal Konsolide Raporu
+                  Tarih: {new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })} • H₂B Terminal Konsolide Raporu
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>

@@ -732,7 +732,7 @@ export default function ShieldTab({ onOpenAddGoldModal, onOpenPpfModal, onOpenCa
             </div>
             <div>
               <div style={{ fontWeight: 900, fontSize: 14, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span>BLOOMBERG "PORT" STRES TESTİ & KRİZ SİMÜLATÖRÜ</span>
+                <span>H₂B "PORT" STRES TESTİ & KRİZ SİMÜLATÖRÜ</span>
                 <span className={`nav-badge ${scenarioResult.scenarioBadge}`} style={{ fontSize: 9.5 }}>Hedge Fund Engine</span>
               </div>
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>

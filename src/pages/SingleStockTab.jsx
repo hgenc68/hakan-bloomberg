@@ -4104,7 +4104,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
           {rightChartMode === 'qualtrim' && (
             <>
               <div style={{ textAlign: 'right', fontSize: 10, color: '#64748b', fontWeight: 600, marginTop: 2, marginBottom: 8, letterSpacing: '0.5px' }}>
-                <strong style={{ color: '#94a3b8', letterSpacing: '1px' }}>BLOOMBERG TERMINAL • FINANCIAL ANALYTICS</strong>
+                <strong style={{ color: '#94a3b8', letterSpacing: '1px' }}>H₂B TERMINAL • FINANCIAL ANALYTICS</strong>
               </div>
 
               <div style={{
@@ -4183,7 +4183,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
           {rightChartMode === 'solvency' && (
             <>
               <div style={{ textAlign: 'right', fontSize: 10, color: '#64748b', fontWeight: 600, marginTop: 2, marginBottom: 8, letterSpacing: '0.5px' }}>
-                <strong style={{ color: '#38bdf8', letterSpacing: '1px' }}>BLOOMBERG TERMINAL • SOLVENCY RADAR</strong>
+                <strong style={{ color: '#38bdf8', letterSpacing: '1px' }}>H₂B TERMINAL • SOLVENCY RADAR</strong>
               </div>
 
               {/* 4 Solvency KPI Cards */}
@@ -4254,7 +4254,7 @@ export default function SingleStockTab({ selectedTicker, onSelectTicker }) {
           {rightChartMode === 'buyback' && (
             <>
               <div style={{ textAlign: 'right', fontSize: 10, color: '#64748b', fontWeight: 600, marginTop: 2, marginBottom: 8, letterSpacing: '0.5px' }}>
-                <strong style={{ color: '#10b981', letterSpacing: '1px' }}>BLOOMBERG TERMINAL • BUYBACK RADAR</strong>
+                <strong style={{ color: '#10b981', letterSpacing: '1px' }}>H₂B TERMINAL • BUYBACK RADAR</strong>
               </div>
 
               {/* 4 Buyback KPI Cards */}

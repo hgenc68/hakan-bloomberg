@@ -6268,7 +6268,7 @@ export default function NativeProChart({
               gap: 4,
               fontWeight: 600
             }}
-            title={isLight ? 'Koyu Temaya Geç (Bloomberg Dark)' : 'Açık Temaya Geç (TradingView Light)'}
+            title={isLight ? 'Koyu Temaya Geç (H₂B Dark)' : 'Açık Temaya Geç (H₂B Light)'}
           >
             {isLight ? <Moon size={11} /> : <Sun size={11} />}
             <span>{isLight ? '🌙 Koyu' : '☀️ Açık'}</span>

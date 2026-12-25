@@ -1561,7 +1561,7 @@ export const AppProvider = ({ children }) => {
   const exportBackup = () => {
     try {
       const backupData = {
-        app: 'Hakan Genç Bloomberg Terminal',
+        app: 'H₂B Terminal',
         version: '2.0.0',
         exported_at: new Date().toISOString(),
         holdings,
@@ -1575,7 +1575,7 @@ export const AppProvider = ({ children }) => {
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute('href', dataStr);
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadAnchor.setAttribute('download', `Bloomberg_Terminal_Yedek_${dateStr}.json`);
+      downloadAnchor.setAttribute('download', `H2B_Terminal_Yedek_${dateStr}.json`);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();

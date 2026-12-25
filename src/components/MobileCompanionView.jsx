@@ -463,7 +463,9 @@ export default function MobileCompanionView({ onSwitchToDesktop }) {
         <div className="mobile-brand">
           <span className="mobile-brand-dot" />
           <div>
-            <div className="mobile-brand-title">CEP CIO</div>
+            <div className="mobile-brand-title">
+              H<sub style={{ fontSize: '0.72em', verticalAlign: '-0.2em', lineHeight: 0, color: 'var(--cyan)', margin: '0 1px' }}>2</sub>B CEP CIO
+            </div>
             <div className="mobile-brand-sub mono">
               {lastMarketUpdate
                 ? new Date(lastMarketUpdate).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })

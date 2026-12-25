@@ -1,6 +1,6 @@
 {
-  "name": "Hakan Genç Cep CIO & Bloomberg Terminal",
-  "short_name": "Cep CIO",
+  "name": "H₂B Terminal & Cep CIO",
+  "short_name": "H₂B CIO",
   "description": "Kişisel Günlük CIO Pusulası, Canlı Portföy K/Z ve Piyasa Özeti",
   "start_url": "/",
   "display": "standalone",

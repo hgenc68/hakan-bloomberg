@@ -132,7 +132,7 @@ function MainTerminal() {
     return (
       <div className="terminal-loading">
         <div className="loading-spinner"></div>
-        <div className="loading-text mono">BLOOMBERG TERMINAL CLOUD BAĞLANIYOR...</div>
+        <div className="loading-text mono">H₂B TERMINAL CLOUD BAĞLANIYOR...</div>
       </div>
     );
   }

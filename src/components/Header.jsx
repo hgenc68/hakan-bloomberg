@@ -62,7 +62,9 @@ export default function Header({ onOpenAlertsModal, onOpenSizerModal }) {
         <div className="brand-section">
           <div className="brand-badge">PRO</div>
           <div>
-            <h1 className="terminal-title">HAKAN GENÇ BLOOMBERG TERMINAL</h1>
+            <h1 className="terminal-title">
+              H<sub style={{ fontSize: '0.72em', verticalAlign: '-0.22em', lineHeight: 0, color: 'var(--cyan)', margin: '0 1px' }}>2</sub>B TERMINAL
+            </h1>
             <p className="terminal-subtitle">
               PORTFOLIO, REALIZED P&L LEDGER & QUANT VALUATION HUB
             </p>
