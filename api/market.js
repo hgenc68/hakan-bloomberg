@@ -377,30 +377,33 @@ function extractMarketTickers(text = '') {
 // In-memory cache for news translations to avoid repeated API calls
 const newsTranslationCache = new Map();
 
+function isLikelyEnglishText(text) {
+  if (!text || typeof text !== 'string') return false;
+  const clean = text.trim();
+  if (clean.length < 5) return false;
+  if (/[çğıöşüÇĞİÖŞÜ]/.test(clean)) return false;
+  return /\b(the|and|in|on|at|to|of|for|with|as|by|from|after|before|amid|over|into|that|said|says|is|are|was|were|has|have|will|would|could|more|than|while|which|why|how|what|meet|buy|sell|bets|big|new|top|best|according|company|expected|percent|surges|drops|falls|climbs|record|high|low|quarter|shares|stock|stocks|market|markets|earnings|revenue|growth|pressure|ceo|fed|rate|rates|inflation|report|ahead|plans|deals|soars|slumps|beats|misses|warning|cuts|hikes|steady|unveils|plunges|losses|gains|rally|selloff|sell-off|analysts|target|investors|wall street|yields|treasury|crypto|bitcoin|etf|sec|trump|china|beijing|sign|bill|restricting|threatens|retaliation|election|midterm|midterms|tariffs|tariff|congress|white house|spending|capex|chip|chips|nvidia|apple|microsoft|tesla|google|amazon|billion|trillion|gold|oil|dollar|bank|banks|economy|artificial intelligence)\b/i.test(clean);
+}
+
 async function translateToTurkish(text) {
   if (!text || typeof text !== 'string') return text;
   const clean = text.trim();
   if (!clean || clean.length < 5) return clean;
   if (newsTranslationCache.has(clean)) return newsTranslationCache.get(clean);
 
-  // Check if text already has Turkish diacritics
-  const hasTurkishChars = /[çğıöşüÇĞİÖŞÜ]/.test(clean);
-  // Check if text contains typical English words
-  const isLikelyEnglish = !hasTurkishChars && /\b(the|and|in|on|at|to|for|with|as|by|from|after|before|amid|that|said|says|was|were|has|have|would|could|more|than|while|which|according|company|expected|percent|surges|drops|falls|climbs|record|high|low|quarter|shares|stock|stocks|market|markets|earnings|revenue|growth|ceo|fed|rate|rates|inflation|report|ahead|plans|deals|soars|slumps|beats|misses|warning|cuts|hikes|steady|unveils|plunges|losses|gains|rally|selloff|sell-off|analysts|target|investors|wall street|yields|treasury|crypto|bitcoin|etf|sec|trump|election|midterm|midterms|tariffs|tariff|congress|white house|spending|capex|chip|chips|nvidia|apple|microsoft|tesla|google|amazon|billion|trillion)\b/i.test(clean);
-
-  if (!isLikelyEnglish) {
+  if (!isLikelyEnglishText(clean)) {
     newsTranslationCache.set(clean, clean);
     return clean;
   }
 
   try {
     const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 3500);
+    const tid = setTimeout(() => controller.abort(), 3000);
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q=${encodeURIComponent(clean)}`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
       }
     });
     clearTimeout(tid);
@@ -417,6 +420,86 @@ async function translateToTurkish(text) {
   } catch (e) {}
 
   return clean;
+}
+
+// Fast 1-call batch translator (uses Gemini Flash Lite if GEMINI_API_KEY exists, avoiding AWS/Netlify 429 rate-limits)
+async function batchTranslateNewsToTurkish(items) {
+  if (!Array.isArray(items) || items.length === 0) return;
+
+  const uniqueTexts = [];
+  const seen = new Set();
+  for (const item of items) {
+    if (item.title && isLikelyEnglishText(item.title) && !newsTranslationCache.has(item.title.trim()) && !seen.has(item.title.trim())) {
+      seen.add(item.title.trim());
+      uniqueTexts.push(item.title.trim());
+    }
+    if (item.summary && isLikelyEnglishText(item.summary) && !newsTranslationCache.has(item.summary.trim()) && !seen.has(item.summary.trim())) {
+      seen.add(item.summary.trim());
+      uniqueTexts.push(item.summary.trim());
+    }
+  }
+
+  if (uniqueTexts.length === 0) return;
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey) {
+    try {
+      const payloadMap = {};
+      uniqueTexts.forEach((txt, i) => { payloadMap[String(i)] = txt; });
+      const prompt = `Aşağıdaki İngilizce finans/ekonomi haber başlıklarını ve özetlerini doğal, akıcı ve profesyonel finans Türkçesine çevir.
+Hisse sembollerini (NVDA, AAPL, BTC, FED, ECB vb.) ve sayısal değerleri aynen koru.
+SADECE aynı anahtarlarla ("0", "1", ...) geçerli bir JSON nesnesi döndür, başka açıklama yazma.
+
+${JSON.stringify(payloadMap)}`;
+
+      const models = ['gemini-flash-lite-latest', 'gemini-2.5-flash'];
+      for (const model of models) {
+        try {
+          const res = await fetchWithTimeout(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: {
+                  temperature: 0.1,
+                  maxOutputTokens: 4096,
+                  responseMimeType: 'application/json'
+                }
+              })
+            },
+            7000
+          );
+          if (!res.ok) continue;
+          const json = await res.json();
+          const rawText = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+          if (!rawText) continue;
+          const fenced = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+          const candidate = fenced ? fenced[1].trim() : rawText;
+          const first = candidate.indexOf('{');
+          const last = candidate.lastIndexOf('}');
+          if (first === -1 || last <= first) continue;
+          const translatedMap = JSON.parse(candidate.slice(first, last + 1));
+          let count = 0;
+          uniqueTexts.forEach((orig, i) => {
+            const tr = translatedMap[String(i)];
+            if (typeof tr === 'string' && tr.trim().length > 3) {
+              newsTranslationCache.set(orig, tr.trim());
+              count++;
+            }
+          });
+          if (count > 0) return;
+        } catch {}
+      }
+    } catch {}
+  }
+
+  // Fallback: translate remaining items with gentle batching (4 at a time) via Google Translate
+  const remaining = uniqueTexts.filter(t => !newsTranslationCache.has(t)).slice(0, 24);
+  for (let i = 0; i < remaining.length; i += 4) {
+    await Promise.all(remaining.slice(i, i + 4).map(t => translateToTurkish(t)));
+  }
 }
 
 const QUESTION_HEADLINE_RE = /\?\s*$|\b(neden düşüyor|neden düştü|niye yükseliyor|niye çıktı|neden geriledi|neden yükseldi|ne oldu|açıklandı mı|ne zaman açıklanacak|hakkında bildiklerimiz)\b/i;
@@ -844,55 +927,53 @@ async function fetchMarketNews(forceRefresh = false) {
       })
     );
 
-    // Auto-translate English headlines and English summaries to clean Turkish in parallel
-    await Promise.all(
-      limited.map(async (item) => {
-        try {
-          const origTitle = item.title;
-          const origSummary = item.summary;
-          const [trTitle, trSummary] = await Promise.all([
-            translateToTurkish(origTitle),
-            origSummary ? translateToTurkish(origSummary) : Promise.resolve('')
-          ]);
+    // Batch-translate all English headlines & summaries to crisp Turkish in 1 fast call
+    await batchTranslateNewsToTurkish(limited);
 
-          if (trTitle && trTitle !== origTitle) {
-            item.title = decodeHtmlEntities(trTitle);
-            item.original_title = origTitle;
-            item.translated = true;
-          }
-          if (trSummary && trSummary !== origSummary) {
-            item.summary = cleanTrimNewsSummary(decodeHtmlEntities(trSummary), 360);
-            item.translated = true;
-          }
+    for (const item of limited) {
+      try {
+        const origTitle = item.title;
+        const origSummary = item.summary;
+        const trTitle = origTitle ? (newsTranslationCache.get(origTitle.trim()) || origTitle) : '';
+        const trSummary = origSummary ? (newsTranslationCache.get(origSummary.trim()) || origSummary) : '';
 
-          // Re-run classification & scoring using rich translated/summary context
-          const richBlob = `${item.title} ${origTitle} ${item.summary || ''}`;
-          const reCls = classifyNewsItem(richBlob, item.source, {
-            region: item.region,
-            defaultTag: item.tag,
-            defaultBucket: item.broadcastBucket,
-            defaultBucketLabel: item.bucketLabel
-          });
-          item.region = reCls.region;
-          item.sentiment = reCls.sentiment;
-          item.bull = reCls.bull;
-          item.bucketLabel = reCls.bucketLabel;
-          item.broadcastBucket = reCls.broadcastBucket;
-          item.tag = reCls.tag;
-          item.isQuestionTitle = isQuestionHeadline(item.title);
+        if (trTitle && trTitle !== origTitle) {
+          item.title = decodeHtmlEntities(trTitle);
+          item.original_title = origTitle;
+          item.translated = true;
+        }
+        if (trSummary && trSummary !== origSummary) {
+          item.summary = cleanTrimNewsSummary(decodeHtmlEntities(trSummary), 360);
+          item.translated = true;
+        }
 
-          const ageHours = item.timeMs > 0 ? Math.max(0, (Date.now() - item.timeMs) / 3600000) : 72;
-          const recencyBoost = ageHours < 6 ? 3 : ageHours < 24 ? 2 : ageHours < 48 ? 1 : 0;
-          const summaryBonus = item.summary && item.summary.length >= 55 ? 1.8 : 0;
-          const unresolvedQuestionPenalty = item.isQuestionTitle && (!item.summary || item.summary.length < 40) ? -2.2 : 0;
+        // Re-run classification & scoring using rich translated/summary context
+        const richBlob = `${item.title} ${origTitle} ${item.summary || ''}`;
+        const reCls = classifyNewsItem(richBlob, item.source, {
+          region: item.region,
+          defaultTag: item.tag,
+          defaultBucket: item.broadcastBucket,
+          defaultBucketLabel: item.bucketLabel
+        });
+        item.region = reCls.region;
+        item.sentiment = reCls.sentiment;
+        item.bull = reCls.bull;
+        item.bucketLabel = reCls.bucketLabel;
+        item.broadcastBucket = reCls.broadcastBucket;
+        item.tag = reCls.tag;
+        item.isQuestionTitle = isQuestionHeadline(item.title);
 
-          item.impactScore = Math.max(0, Math.round((reCls.impactScore + recencyBoost + summaryBonus + unresolvedQuestionPenalty) * 10) / 10);
-          item.impactLevel = item.impactScore >= 6 ? 'KRİTİK' : item.impactScore >= 3.5 ? 'YÜKSEK' : 'GÜNDEM';
-          const moreTickers = extractMarketTickers(richBlob);
-          item.tickers = Array.from(new Set([...(item.tickers || []), ...moreTickers])).slice(0, 4);
-        } catch (e) {}
-      })
-    );
+        const ageHours = item.timeMs > 0 ? Math.max(0, (Date.now() - item.timeMs) / 3600000) : 72;
+        const recencyBoost = ageHours < 6 ? 3 : ageHours < 24 ? 2 : ageHours < 48 ? 1 : 0;
+        const summaryBonus = item.summary && item.summary.length >= 55 ? 1.8 : 0;
+        const unresolvedQuestionPenalty = item.isQuestionTitle && (!item.summary || item.summary.length < 40) ? -2.2 : 0;
+
+        item.impactScore = Math.max(0, Math.round((reCls.impactScore + recencyBoost + summaryBonus + unresolvedQuestionPenalty) * 10) / 10);
+        item.impactLevel = item.impactScore >= 6 ? 'KRİTİK' : item.impactScore >= 3.5 ? 'YÜKSEK' : 'GÜNDEM';
+        const moreTickers = extractMarketTickers(richBlob);
+        item.tickers = Array.from(new Set([...(item.tickers || []), ...moreTickers])).slice(0, 4);
+      } catch (e) {}
+    }
 
     globalThis.__newsFeedCache = {
       items: limited,
