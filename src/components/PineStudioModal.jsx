@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Sparkles, Code2, Trash2, Check, Eye, EyeOff, Wrench, AlertTriangle } from 'lucide-react';
+import { X, Sparkles, Code2, Trash2, Check, Eye, EyeOff, Wrench, AlertTriangle, Settings } from 'lucide-react';
 import { runCustomPineIndicator } from '../utils/pineEngine';
 
 export default function PineStudioModal({
@@ -13,6 +13,7 @@ export default function PineStudioModal({
   onSaveCustomIndicator,
   onToggleCustomIndicator,
   onDeleteCustomIndicator,
+  onOpenIndicatorSettings,
   onClose
 }) {
   const [pineCode, setPineCode] = useState('');
@@ -43,12 +44,13 @@ export default function PineStudioModal({
       }
 
       // Live dry-run validation against current candles before saving
-      const testRun = runCustomPineIndicator(json.indicator.jsBody, candles);
+      const defaultInputs = json.indicator.inputValues || {};
+      const testRun = runCustomPineIndicator(json.indicator.jsBody, candles, defaultInputs);
       if (testRun.error) {
         throw new Error(`Çalıştırma doğrulama hatası: ${testRun.error}`);
       }
-      if (testRun.plots.length === 0 && testRun.markers.length === 0) {
-        throw new Error('Kod derlendi ancak grafikte çizilecek plot veya sinyal üretmedi.');
+      if (testRun.plots.length === 0 && testRun.markers.length === 0 && testRun.boxes.length === 0) {
+        throw new Error('Kod derlendi ancak grafikte çizilecek plot, kutu veya sinyal üretmedi.');
       }
 
       const newInd = {
@@ -56,8 +58,11 @@ export default function PineStudioModal({
         name: json.indicator.name || 'Özel Pine İndikatör',
         overlay: json.indicator.overlay !== false,
         summary: json.indicator.summary || '',
+        inputs: Array.isArray(json.indicator.inputs) ? json.indicator.inputs : [],
+        inputValues: defaultInputs,
+        styleOverrides: {},
         jsBody: json.indicator.jsBody,
-        pineSource: trimmed.slice(0, 8000),
+        pineSource: trimmed.slice(0, 12000),
         enabled: true,
         plotCount: testRun.plots.length,
         createdAt: Date.now()
@@ -65,7 +70,7 @@ export default function PineStudioModal({
 
       await onSaveCustomIndicator(newInd);
       setPineCode('');
-      setCompileSuccess(`"${newInd.name}" başarıyla dönüştürüldü (${testRun.plots.length} çizgi) ve grafiğe eklendi!`);
+      setCompileSuccess(`"${newInd.name}" başarıyla dönüştürüldü (${testRun.plots.length} seri, ${newInd.inputs.length} ayar) ve grafiğe eklendi! İstediğiniz kadar yeni Pine Script ekleyebilirsiniz.`);
     } catch (err) {
       setCompileError(err?.message || 'Derleme sırasında hata oluştu.');
     } finally {
@@ -175,22 +180,44 @@ export default function PineStudioModal({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={onToggleHkn}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: 6,
-                  fontSize: 11,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  background: hknEnabled ? '#10b981' : 'transparent',
-                  color: hknEnabled ? '#020617' : textMuted,
-                  border: `1px solid ${hknEnabled ? '#10b981' : border}`
-                }}
-              >
-                {hknEnabled ? 'AKTİF' : 'KAPALI'}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => onOpenIndicatorSettings?.({ type: 'hkn' })}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '5px 9px',
+                    borderRadius: 6,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: 'rgba(56, 189, 248, 0.14)',
+                    color: '#38bdf8',
+                    border: '1px solid rgba(56, 189, 248, 0.4)'
+                  }}
+                  title="Hkn Trading Toolkit Girdi & Renk Ayarları"
+                >
+                  <Settings size={12} /> Ayarlar
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleHkn}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: 6,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    background: hknEnabled ? '#10b981' : 'transparent',
+                    color: hknEnabled ? '#020617' : textMuted,
+                    border: `1px solid ${hknEnabled ? '#10b981' : border}`
+                  }}
+                >
+                  {hknEnabled ? 'AKTİF' : 'KAPALI'}
+                </button>
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', fontSize: 11.5 }}>
@@ -268,6 +295,26 @@ export default function PineStudioModal({
                     {ind.summary && <div style={{ fontSize: 11, color: textMuted, marginTop: 2 }}>{ind.summary}</div>}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenIndicatorSettings?.({ type: 'custom', indicator: ind })}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: '4px 8px',
+                        borderRadius: 6,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: 'rgba(192, 132, 252, 0.14)',
+                        color: '#c084fc',
+                        border: '1px solid rgba(192, 132, 252, 0.4)'
+                      }}
+                      title="Bu İndikatörün Ayarlarını Değiştir"
+                    >
+                      <Settings size={12} />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onToggleCustomIndicator(ind.id)}

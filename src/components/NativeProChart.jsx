@@ -37,12 +37,17 @@ import {
   Magnet,
   MousePointer2,
   Code2,
-  Wrench
+  Wrench,
+  Settings,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { db } from '../firebase';
 import { doc, setDoc, onSnapshot, collection, deleteDoc } from 'firebase/firestore';
-import { calcHknToolkit, runCustomPineIndicator } from '../utils/pineEngine';
+import { calcHknToolkit, runCustomPineIndicator, DEFAULT_HKN_OPTIONS, hexToRgba } from '../utils/pineEngine';
 import PineStudioModal from './PineStudioModal';
+import IndicatorSettingsPopup from './IndicatorSettingsPopup';
+import HknRsiPane from './HknRsiPane';
 
 // Math calculation helpers for Indicators
 // Smart price precision helper for both stocks ($100+) and sub-dollar cryptos ($0.01 - $1.00)
@@ -2360,19 +2365,30 @@ export default function NativeProChart({
   const [hknOptions, setHknOptions] = useState(() => {
     try {
       const saved = localStorage.getItem('terminal_hkn_toolkit_opts');
-      if (saved) return { showSr: true, srLen: 30, showCor: false, correctionPct: 5, ...JSON.parse(saved) };
+      if (saved) return { ...DEFAULT_HKN_OPTIONS, ...JSON.parse(saved) };
     } catch {}
-    return { showSr: true, srLen: 30, showCor: false, correctionPct: 5 };
+    return { ...DEFAULT_HKN_OPTIONS };
   });
   const hknEnabledRef = useRef(hknEnabled);
   hknEnabledRef.current = hknEnabled;
   const hknOptionsRef = useRef(hknOptions);
   hknOptionsRef.current = hknOptions;
-  const hknDataRef = useRef({ srZones: [], correctionBoxes: [] });
+  const hknDataRef = useRef({
+    srZones: [],
+    correctionBoxes: [],
+    rsiSeries: [],
+    divergences: { bullPriceSegs: [], bearPriceSegs: [], bullRsiSegs: [], bearRsiSegs: [] }
+  });
+  const [hknRsiSeries, setHknRsiSeries] = useState([]);
+  const [hknDivergences, setHknDivergences] = useState({ bullPriceSegs: [], bearPriceSegs: [], bullRsiSegs: [], bearRsiSegs: [] });
   const [svgHknZones, setSvgHknZones] = useState([]);
   const [svgHknCorrBoxes, setSvgHknCorrBoxes] = useState([]);
+  const [svgHknPriceDivs, setSvgHknPriceDivs] = useState({ bull: [], bear: [] });
+  const customBoxesRef = useRef([]);
+  const [svgCustomBoxes, setSvgCustomBoxes] = useState([]);
 
   const [showPineStudio, setShowPineStudio] = useState(false);
+  const [indicatorPopupTarget, setIndicatorPopupTarget] = useState(null); // null | { type: 'hkn' } | { type: 'custom', id }
   const [customIndicators, setCustomIndicators] = useState(() => {
     try {
       const saved = localStorage.getItem('terminal_custom_pine_indicators_v1');
@@ -2381,6 +2397,19 @@ export default function NativeProChart({
     return [];
   });
   const customSeriesListRef = useRef([]);
+
+  const handleUpdateCustomIndicator = useCallback(async (id, patch) => {
+    setCustomIndicators(prev => {
+      const next = prev.map(ind => (ind.id === id ? { ...ind, ...patch } : ind));
+      try { localStorage.setItem('terminal_custom_pine_indicators_v1', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    try {
+      await setDoc(doc(db, 'custom_indicators', id), patch, { merge: true });
+    } catch (err) {
+      console.warn('Custom indicator update sync failed:', err?.message);
+    }
+  }, []);
 
   const handleToggleHkn = useCallback(() => {
     setHknEnabled(prev => {
@@ -3354,11 +3383,23 @@ export default function NativeProChart({
       setSvgMeasurement(null);
     }
 
-    // 🛠️ Project Hkn Trading Toolkit S/R ATR Zones & ROC Correction Boxes
-    if (hknEnabledRef.current && hknDataRef.current) {
-      const containerWidth = chartContainerRef.current ? chartContainerRef.current.clientWidth : 800;
-      const rightEdge = Math.max(120, containerWidth - 78);
+    // 🛠️ Project Hkn Trading Toolkit S/R ATR Zones, ROC Correction Boxes & Price Divergences (Exact TV geometry)
+    const containerWidth = chartContainerRef.current ? chartContainerRef.current.clientWidth : 800;
+    const rightEdge = Math.max(120, containerWidth - 78);
 
+    // Exact Pine `box_id.set_right(bar_index + 10)` right edge coordinate
+    let boxRightEdge = rightEdge;
+    if (activeCandles.length > 1) {
+      const lastLogical = activeCandles.length - 1 + 10;
+      if (typeof timeScale.logicalToCoordinate === 'function') {
+        const rx = timeScale.logicalToCoordinate(lastLogical);
+        if (rx !== null && Number.isFinite(rx)) {
+          boxRightEdge = Math.min(rightEdge, rx);
+        }
+      }
+    }
+
+    if (hknEnabledRef.current && hknDataRef.current) {
       const projectedZones = (hknDataRef.current.srZones || []).map(z => {
         const yLevel = series.priceToCoordinate(z.level);
         const yTop = series.priceToCoordinate(z.top);
@@ -3372,15 +3413,16 @@ export default function NativeProChart({
 
         const clampedLineX1 = Math.max(0, Math.min(rightEdge, lineX1));
         const clampedBoxX1 = Math.max(0, Math.min(rightEdge, boxX1));
+        const clampedBoxRight = Math.max(clampedBoxX1, Math.min(rightEdge, boxRightEdge));
         const boxTop = Math.min(yTop, yBottom);
-        const boxHeight = Math.max(4, Math.abs(yBottom - yTop));
+        const boxHeight = Math.max(3, Math.abs(yBottom - yTop));
 
         return {
           id: z.id,
           level: z.level,
-          levelLabel: String(roundPriceSmart(z.level)),
           lineX1: clampedLineX1,
           boxX1: clampedBoxX1,
+          boxRight: clampedBoxRight,
           rightEdge,
           yLevel,
           boxTop,
@@ -3407,14 +3449,55 @@ export default function NativeProChart({
           id: b.id,
           x: left,
           y: Math.min(yTop, yBottom),
-          width: Math.max(4, right - left),
-          height: Math.max(4, Math.abs(yBottom - yTop))
+          width: Math.max(3, right - left),
+          height: Math.max(3, Math.abs(yBottom - yTop))
         };
       }).filter(Boolean);
       setSvgHknCorrBoxes(projectedCor);
+
+      const projDiv = (arr) => (arr || []).map(s => {
+        const x1 = getCoordinateForPoint(s.t1);
+        const x2 = getCoordinateForPoint(s.t2);
+        const y1 = series.priceToCoordinate(s.p1);
+        const y2 = series.priceToCoordinate(s.p2);
+        if (x1 == null || x2 == null || y1 == null || y2 == null) return null;
+        return { id: s.id, x1, y1, x2, y2 };
+      }).filter(Boolean);
+      setSvgHknPriceDivs({
+        bull: projDiv(hknDataRef.current.divergences?.bullPriceSegs),
+        bear: projDiv(hknDataRef.current.divergences?.bearPriceSegs)
+      });
     } else {
       setSvgHknZones([]);
       setSvgHknCorrBoxes([]);
+      setSvgHknPriceDivs({ bull: [], bear: [] });
+    }
+
+    // 📜 Project Custom Pine Script Boxes
+    if (customBoxesRef.current.length > 0) {
+      const projCustom = customBoxesRef.current.map((b, idx) => {
+        const yTop = series.priceToCoordinate(b.top);
+        const yBottom = series.priceToCoordinate(b.bottom);
+        if (yTop == null || yBottom == null) return null;
+        let x1 = getCoordinateForPoint(b.leftTime);
+        let x2 = b.rightTime ? getCoordinateForPoint(b.rightTime) : rightEdge;
+        if (x1 == null) x1 = 0;
+        if (x2 == null) x2 = rightEdge;
+        const left = Math.max(0, Math.min(x1, x2));
+        const right = Math.min(rightEdge, Math.max(x1, x2));
+        if (right <= left) return null;
+        return {
+          id: b.id || `cbox_${idx}`,
+          x: left,
+          y: Math.min(yTop, yBottom),
+          width: Math.max(2, right - left),
+          height: Math.max(2, Math.abs(yBottom - yTop)),
+          color: b.color || 'rgba(56, 189, 248, 0.22)'
+        };
+      }).filter(Boolean);
+      setSvgCustomBoxes(projCustom);
+    } else {
+      setSvgCustomBoxes([]);
     }
   }, [getCoordinateForPoint]);
 
@@ -4858,21 +4941,32 @@ export default function NativeProChart({
     }, 150);
   }, [candles, candleType, indicators, indicatorSettings, activeHolding, isBist]);
 
-  // 🛠️ Recompute Hkn Trading Toolkit S/R ATR Zones & Correction Boxes
+  // 🛠️ Recompute Hkn Trading Toolkit S/R ATR Zones, RSI(24), Divergences & Correction Boxes
   useEffect(() => {
-    if (!hknEnabled || !Array.isArray(candles) || candles.length < 40) {
-      hknDataRef.current = { srZones: [], correctionBoxes: [] };
+    if (!hknEnabled || !Array.isArray(candles) || candles.length < 30) {
+      hknDataRef.current = {
+        srZones: [],
+        correctionBoxes: [],
+        rsiSeries: [],
+        divergences: { bullPriceSegs: [], bearPriceSegs: [], bullRsiSegs: [], bearRsiSegs: [] }
+      };
+      setHknRsiSeries([]);
+      setHknDivergences({ bullPriceSegs: [], bearPriceSegs: [], bullRsiSegs: [], bearRsiSegs: [] });
       setSvgHknZones([]);
       setSvgHknCorrBoxes([]);
+      setSvgHknPriceDivs({ bull: [], bear: [] });
       return;
     }
-    hknDataRef.current = calcHknToolkit(candles, hknOptions);
+    const computed = calcHknToolkit(candles, hknOptions);
+    hknDataRef.current = computed;
+    setHknRsiSeries(computed.rsiSeries || []);
+    setHknDivergences(computed.divergences || { bullPriceSegs: [], bearPriceSegs: [], bullRsiSegs: [], bearRsiSegs: [] });
     recalcSvgLines();
     const t = setTimeout(() => recalcSvgLines(), 80);
     return () => clearTimeout(t);
   }, [candles, hknEnabled, hknOptions, chartInterval, chartTheme, recalcSvgLines]);
 
-  // 📜 Render Enabled Custom Pine Script Indicators onto Main Chart
+  // 📜 Render ALL Enabled Custom Pine Script Indicators (Multi-Pine + Dynamic Inputs + Style Overrides + Boxes)
   useEffect(() => {
     const mainChart = chartInstanceRef.current;
     if (!mainChart) return;
@@ -4884,19 +4978,37 @@ export default function NativeProChart({
       });
       customSeriesListRef.current = [];
     }
+    customBoxesRef.current = [];
 
-    if (!Array.isArray(candles) || candles.length < 5) return;
+    if (!Array.isArray(candles) || candles.length < 5) {
+      setSvgCustomBoxes([]);
+      return;
+    }
     const enabledList = (customIndicators || []).filter(ind => ind && ind.enabled && ind.jsBody);
-    if (enabledList.length === 0) return;
+    if (enabledList.length === 0) {
+      setSvgCustomBoxes([]);
+      return;
+    }
 
     const samplePrice = candles[candles.length - 1]?.close || 100;
     const smartFmt = getSmartPriceFormat(samplePrice);
+    const collectedBoxes = [];
 
     enabledList.forEach(ind => {
-      const res = runCustomPineIndicator(ind.jsBody, candles);
-      if (res.error || !Array.isArray(res.plots) || res.plots.length === 0) return;
+      const res = runCustomPineIndicator(
+        ind.jsBody,
+        candles,
+        ind.inputValues || {},
+        ind.styleOverrides || {}
+      );
+      if (res.error) return;
 
-      res.plots.forEach(plot => {
+      if (Array.isArray(res.boxes) && res.boxes.length > 0) {
+        res.boxes.forEach((b, bi) => collectedBoxes.push({ ...b, id: `${ind.id}_box_${bi}` }));
+      }
+
+      (res.plots || []).forEach(plot => {
+        if (plot.visible === false) return;
         try {
           const isOverlay = ind.overlay !== false;
           const seriesOpts = {
@@ -4927,7 +5039,10 @@ export default function NativeProChart({
         }
       });
     });
-  }, [customIndicators, candles, indicators, indicatorSettings.rsiPeriod, indicatorSettings.rsiMaPeriod, chartInterval, chartTheme]);
+
+    customBoxesRef.current = collectedBoxes;
+    recalcSvgLines();
+  }, [customIndicators, candles, indicators, indicatorSettings.rsiPeriod, indicatorSettings.rsiMaPeriod, chartInterval, chartTheme, recalcSvgLines]);
 
   // Resolve chart time and future logicalOffset from pixel X coordinate with intelligent future projection
   const resolvePointFromCoordinate = useCallback((x) => {
@@ -6370,27 +6485,51 @@ export default function NativeProChart({
             <span>Ayarlar</span>
           </button>
 
-          {/* 🛠️ Hkn Trading Toolkit (S/R ATR + Polarite Dönüşümü) */}
-          <button
-            type="button"
-            onClick={handleToggleHkn}
-            className="chip-btn"
-            style={{
-              fontSize: 9.5,
-              padding: '2px 7px',
-              color: hknEnabled ? '#10b981' : (isLight ? '#475569' : '#94a3b8'),
-              borderColor: hknEnabled ? 'rgba(16, 185, 129, 0.55)' : (isLight ? '#cbd5e1' : 'rgba(255,255,255,0.14)'),
-              background: hknEnabled ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 3,
-              fontWeight: hknEnabled ? 700 : 500
-            }}
-            title="Hkn Trading Toolkit (Büyük Mum S/R ATR Bölgeleri + Polarite Dönüşümü) — Aç/Kapat"
-          >
-            <Wrench size={10} />
-            <span>Hkn Toolkit</span>
-          </button>
+          {/* 🛠️ Hkn Trading Toolkit (S/R ATR + RSI + Polarite Dönüşümü) + Kendi ⚙️ Ayarlar İkonu */}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+            <button
+              type="button"
+              onClick={handleToggleHkn}
+              className="chip-btn"
+              style={{
+                fontSize: 9.5,
+                padding: '2px 7px',
+                borderTopRightRadius: 0,
+                borderBottomRightRadius: 0,
+                color: hknEnabled ? '#10b981' : (isLight ? '#475569' : '#94a3b8'),
+                borderColor: hknEnabled ? 'rgba(16, 185, 129, 0.55)' : (isLight ? '#cbd5e1' : 'rgba(255,255,255,0.14)'),
+                background: hknEnabled ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 3,
+                fontWeight: hknEnabled ? 700 : 500
+              }}
+              title="Hkn Trading Toolkit (S/R ATR + RSI 24 + Uyumsuzluk) — Aç/Kapat"
+            >
+              <Wrench size={10} />
+              <span>Hkn Toolkit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIndicatorPopupTarget({ type: 'hkn' })}
+              className="chip-btn"
+              style={{
+                fontSize: 9.5,
+                padding: '2px 5px',
+                borderTopLeftRadius: 0,
+                borderBottomLeftRadius: 0,
+                borderLeft: 'none',
+                color: '#38bdf8',
+                borderColor: hknEnabled ? 'rgba(16, 185, 129, 0.55)' : (isLight ? '#cbd5e1' : 'rgba(255,255,255,0.14)'),
+                background: hknEnabled ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                display: 'flex',
+                alignItems: 'center'
+              }}
+              title="Hkn Trading Toolkit Ayarları (Girdiler & Renkler)"
+            >
+              <Settings size={10} />
+            </button>
+          </div>
 
           {/* 📜 Pine Stüdyo (Özel Pine Script Ekle & Yönet) */}
           <button
@@ -7250,6 +7389,212 @@ export default function NativeProChart({
         {/* Lightweight Charts Canvas Root */}
         <div ref={chartContainerRef} style={{ width: '100%', height: '100%' }} />
 
+        {/* 📋 TradingView-Style Floating Indicator Legend (Top-Left) — Her İndikatörün Kendi 👁️ / ⚙️ / ✕ Butonları */}
+        <div
+          onClick={e => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            top: 6,
+            left: 10,
+            zIndex: 22,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 3,
+            pointerEvents: 'none',
+            maxWidth: 'calc(100% - 100px)'
+          }}
+        >
+          {(() => {
+            const legendRowStyle = (accent, dimmed = false) => ({
+              pointerEvents: 'auto',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '2px 6px',
+              borderRadius: 4,
+              background: isLight ? 'rgba(255,255,255,0.84)' : 'rgba(6, 10, 22, 0.72)',
+              border: `1px solid ${isLight ? 'rgba(15,23,42,0.09)' : 'rgba(255,255,255,0.08)'}`,
+              backdropFilter: 'blur(3px)',
+              fontSize: 10,
+              lineHeight: 1.2,
+              opacity: dimmed ? 0.55 : 1,
+              color: isLight ? '#0f172a' : '#e2e8f0'
+            });
+            const iconBtn = (col) => ({
+              background: 'transparent',
+              border: 'none',
+              color: col,
+              cursor: 'pointer',
+              padding: 1.5,
+              display: 'inline-flex',
+              alignItems: 'center'
+            });
+
+            const activeBuiltins = [
+              indicators.ema20 && {
+                key: 'ema20',
+                label: `${indicatorSettings.ema1Type || 'EMA'} (${indicatorSettings.ema1Period || 20})`,
+                color: indicatorSettings.ema1Color || '#38bdf8',
+                tab: 'general'
+              },
+              indicators.ema50 && {
+                key: 'ema50',
+                label: `${indicatorSettings.ema2Type || 'SMA'} (${indicatorSettings.ema2Period || 50})`,
+                color: indicatorSettings.ema2Color || '#a855f7',
+                tab: 'general'
+              },
+              indicators.ema200 && {
+                key: 'ema200',
+                label: `${indicatorSettings.ema3Type || 'SMA'} (${indicatorSettings.ema3Period || 200})`,
+                color: indicatorSettings.ema3Color || '#f97316',
+                tab: 'general'
+              },
+              indicators.bollinger && {
+                key: 'bollinger',
+                label: `BB (${indicatorSettings.bollingerPeriod || 20}, ${indicatorSettings.bollingerStdDev || 2})`,
+                color: '#c084fc',
+                tab: 'general'
+              },
+              indicators.kama && {
+                key: 'kama',
+                label: `KAMA Pro (${indicatorSettings.kamaLength || 10})`,
+                color: '#10b981',
+                tab: 'general'
+              },
+              indicators.supertrend && {
+                key: 'supertrend',
+                label: `Supertrend (${indicatorSettings.supertrendPeriod || 10}, ${indicatorSettings.supertrendMult || 3})`,
+                color: '#22c55e',
+                tab: 'general'
+              },
+              indicators.trend24_55 && {
+                key: 'trend24_55',
+                label: `RSI ${indicatorSettings.trendRsiPeriod || 24} / SMA ${indicatorSettings.trendRsiMaPeriod || 55}`,
+                color: '#10b981',
+                tab: 'general'
+              },
+              indicators.trailingStop && {
+                key: 'trailingStop',
+                label: `Trailing Stop (${indicatorSettings.trailingStopMult || 2.5}x)`,
+                color: '#f59e0b',
+                tab: 'general'
+              },
+              indicators.fib && {
+                key: 'fib',
+                label: `Fibonacci (${indicatorSettings.fibLookback || 180})`,
+                color: '#eab308',
+                tab: 'fib'
+              },
+              indicators.sr && {
+                key: 'sr',
+                label: `Oto S/R (${indicatorSettings.srLookback || 90})`,
+                color: '#06b6d4',
+                tab: 'general'
+              }
+            ].filter(Boolean);
+
+            return (
+              <>
+                {/* Hkn Trading Toolkit Row */}
+                {hknEnabled && (
+                  <div style={legendRowStyle('#10b981')}>
+                    <span style={{ width: 6, height: 6, borderRadius: 99, background: hknOptions.bulCol || '#00e677' }} />
+                    <span style={{ fontWeight: 700 }}>Hkn Trading Toolkit</span>
+                    <span style={{ color: '#94a3b8', fontFamily: 'monospace', fontSize: 9.5 }}>
+                      ({hknOptions.srLen}, {hknOptions.rsiLen}{hknOptions.showCor ? `, %${hknOptions.correctionPct}` : ''})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIndicatorPopupTarget({ type: 'hkn' })}
+                      style={iconBtn('#38bdf8')}
+                      title="Hkn Trading Toolkit Ayarları (S/R, RSI, Divergence, Renkler)"
+                    >
+                      <Settings size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleHkn}
+                      style={iconBtn('#f87171')}
+                      title="Hkn Trading Toolkit'i Kapat"
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
+                )}
+
+                {/* Custom Pine Script Indicators Rows (Unlimited Multi-Pine!) */}
+                {(customIndicators || []).map(ind => (
+                  <div key={ind.id} style={legendRowStyle('#c084fc', !ind.enabled)}>
+                    <span style={{ width: 6, height: 6, borderRadius: 99, background: ind.enabled ? '#c084fc' : '#64748b' }} />
+                    <span style={{ fontWeight: 700 }}>{ind.name}</span>
+                    {Array.isArray(ind.inputs) && ind.inputs.length > 0 && (
+                      <span style={{ color: '#94a3b8', fontFamily: 'monospace', fontSize: 9.5 }}>
+                        ({ind.inputs.slice(0, 3).map(i => ind.inputValues?.[i.key] ?? i.default).join(', ')})
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCustomIndicator(ind.id)}
+                      style={iconBtn(ind.enabled ? '#38bdf8' : '#64748b')}
+                      title={ind.enabled ? 'Gizle' : 'Göster'}
+                    >
+                      {ind.enabled ? <Eye size={11} /> : <EyeOff size={11} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIndicatorPopupTarget({ type: 'custom', id: ind.id })}
+                      style={iconBtn('#c084fc')}
+                      title={`${ind.name} Ayarları (Parametreler, Renkler, Pine Kodu)`}
+                    >
+                      <Settings size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomIndicator(ind.id)}
+                      style={iconBtn('#f87171')}
+                      title="İndikatörü Sil"
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
+                ))}
+
+                {/* Active Built-in Overlay Indicators (Compact wrap row with individual ⚙️ & ✕) */}
+                {activeBuiltins.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, pointerEvents: 'none' }}>
+                    {activeBuiltins.map(item => (
+                      <div key={item.key} style={legendRowStyle(item.color)}>
+                        <span style={{ width: 6, height: 6, borderRadius: 99, background: item.color }} />
+                        <span style={{ fontWeight: 600 }}>{item.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSettingsTab(item.tab);
+                            setShowSettingsModal(true);
+                          }}
+                          style={iconBtn('#38bdf8')}
+                          title={`${item.label} Ayarları`}
+                        >
+                          <Settings size={10.5} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleIndicator(item.key)}
+                          style={iconBtn('#94a3b8')}
+                          title={`${item.label} Kapat`}
+                        >
+                          <X size={10.5} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
+        </div>
+
         {/* Interactive SVG Overlay for Trendlines */}
         <svg
           style={{
@@ -7263,7 +7608,7 @@ export default function NativeProChart({
           onPointerMove={handleEndpointPointerMove}
           onPointerUp={handleEndpointPointerUp}
         >
-          {/* 🛠️ Hkn Trading Toolkit — ROC(15) Correction % Blue Boxes & S/R ATR Polarity Zones */}
+          {/* 🛠️ Hkn Trading Toolkit — Exact TradingView Borderless S/R ATR Zones, Correction Boxes & Price Divergences */}
           <g style={{ pointerEvents: 'none' }}>
             {svgHknCorrBoxes.map(b => (
               <rect
@@ -7272,33 +7617,38 @@ export default function NativeProChart({
                 y={b.y}
                 width={b.width}
                 height={b.height}
-                fill="rgba(33, 149, 243, 0.22)"
-                stroke="rgba(56, 189, 248, 0.45)"
-                strokeWidth={1}
-                rx={2}
+                fill={hexToRgba(hknOptions.corrCol || '#2195f3', 0.18)}
+              />
+            ))}
+
+            {svgCustomBoxes.map(b => (
+              <rect
+                key={b.id}
+                x={b.x}
+                y={b.y}
+                width={b.width}
+                height={b.height}
+                fill={b.color}
               />
             ))}
 
             {svgHknZones.map(z => {
+              const alpha = Math.max(0.08, Math.min(0.8, Number(hknOptions.srOpacity) || 0.30));
               const boxFill = z.isSupport
-                ? (isLight ? 'rgba(0, 200, 100, 0.20)' : 'rgba(0, 230, 119, 0.22)')
-                : (isLight ? 'rgba(239, 68, 68, 0.20)' : 'rgba(255, 82, 82, 0.22)');
-              const borderCol = z.isSupport ? 'rgba(0, 230, 119, 0.5)' : 'rgba(255, 82, 82, 0.5)';
-              const lineCol = isLight ? 'rgba(15, 23, 42, 0.80)' : 'rgba(226, 232, 240, 0.85)';
-              const tagBg = z.isSupport ? 'rgba(16, 185, 129, 0.88)' : 'rgba(239, 68, 68, 0.88)';
-              const boxW = Math.max(0, z.rightEdge - z.boxX1);
+                ? hexToRgba(hknOptions.bulCol || '#00e677', alpha)
+                : hexToRgba(hknOptions.berCol || '#ff5252', alpha);
+              const lineCol = isLight ? 'rgba(15, 23, 42, 0.85)' : 'rgba(226, 232, 240, 0.88)';
+              const boxW = Math.max(0, (z.boxRight ?? z.rightEdge) - z.boxX1);
 
               return (
                 <g key={z.id}>
-                  {boxW > 2 && (
+                  {boxW > 1 && (
                     <rect
                       x={z.boxX1}
                       y={z.boxTop}
                       width={boxW}
                       height={z.boxHeight}
                       fill={boxFill}
-                      stroke={borderCol}
-                      strokeWidth={0.6}
                     />
                   )}
                   <line
@@ -7307,32 +7657,36 @@ export default function NativeProChart({
                     x2={z.rightEdge}
                     y2={z.yLevel}
                     stroke={lineCol}
-                    strokeWidth={z.isSolid ? 1.4 : 1.1}
-                    strokeDasharray={z.isSolid ? undefined : '5 4'}
+                    strokeWidth={z.isSolid ? 1.5 : 1.0}
+                    strokeDasharray={z.isSolid ? undefined : '4 4'}
                   />
-                  {/* Compact S/R Price Badge on Right Edge */}
-                  <rect
-                    x={z.rightEdge - 58}
-                    y={z.yLevel - 8}
-                    width={56}
-                    height={16}
-                    rx={3}
-                    fill={tagBg}
-                  />
-                  <text
-                    x={z.rightEdge - 30}
-                    y={z.yLevel + 3.5}
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    fontSize={9}
-                    fontWeight={700}
-                    fontFamily="monospace"
-                  >
-                    {z.isSupport ? 'S ' : 'R '}{z.levelLabel}
-                  </text>
                 </g>
               );
             })}
+
+            {/* Price-Overlay Divergence Lines (force_overlay = true) */}
+            {svgHknPriceDivs.bull.map(l => (
+              <line
+                key={l.id}
+                x1={l.x1}
+                y1={l.y1}
+                x2={l.x2}
+                y2={l.y2}
+                stroke={hknOptions.bullDivCol || '#00e6d3'}
+                strokeWidth={1.6}
+              />
+            ))}
+            {svgHknPriceDivs.bear.map(l => (
+              <line
+                key={l.id}
+                x1={l.x1}
+                y1={l.y1}
+                x2={l.x2}
+                y2={l.y2}
+                stroke={hknOptions.bearDivCol || '#ff5252'}
+                strokeWidth={1.6}
+              />
+            ))}
           </g>
 
           {/* Render Persistent Trendlines */}
@@ -8525,6 +8879,22 @@ export default function NativeProChart({
         )}
       </div>
 
+      {/* 🛠️ HKN TRADING TOOLKIT DEDICATED RSI(24) PANE (Exact TradingView Fill & Divergence) */}
+      {hknEnabled && hknOptions.showRsiPane !== false && (
+        <HknRsiPane
+          mainChartRef={chartInstanceRef}
+          rsiSeries={hknRsiSeries}
+          divergences={hknDivergences}
+          hknOptions={hknOptions}
+          isLight={isLight}
+          height={155}
+          hoverTime={hoverData?.time ?? null}
+          onOpenSettings={() => setIndicatorPopupTarget({ type: 'hkn' })}
+          onHidePane={() => handleUpdateHknOptions({ showRsiPane: false })}
+          onCloseToolkit={handleToggleHkn}
+        />
+      )}
+
       {/* 📉 RSI SUB-CHART (TradingView Tarzı Yeniden Boyutlandırılabilir) */}
       {indicators.rsi && (
         <>
@@ -8648,6 +9018,23 @@ export default function NativeProChart({
                   {latestDivergence.type === 'PU' ? '🟢 Son: PU' : '🔴 Son: NU'}
                 </span>
               )}
+
+              <button
+                type="button"
+                onClick={() => { setSettingsTab('general'); setShowSettingsModal(true); }}
+                style={{ background: 'transparent', border: 'none', color: '#38bdf8', cursor: 'pointer', padding: 2, display: 'inline-flex' }}
+                title="RSI Ayarları"
+              >
+                <Settings size={11.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleIndicator('rsi')}
+                style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', padding: 2, display: 'inline-flex' }}
+                title="RSI Panelini Kapat"
+              >
+                <X size={11.5} />
+              </button>
             </div>
 
             {/* Sağ Üst Hızlı Yükseklik Seçici Presets */}
@@ -8768,6 +9155,22 @@ export default function NativeProChart({
               </span>
               <span style={{ color: '#f59e0b', fontWeight: 600 }}>• Sinyal</span>
               <span style={{ color: '#10b981', fontWeight: 600 }}>• Histogram</span>
+              <button
+                type="button"
+                onClick={() => { setSettingsTab('general'); setShowSettingsModal(true); }}
+                style={{ background: 'transparent', border: 'none', color: '#38bdf8', cursor: 'pointer', padding: 2, display: 'inline-flex' }}
+                title="MACD Ayarları"
+              >
+                <Settings size={11.5} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleIndicator('macd')}
+                style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', padding: 2, display: 'inline-flex' }}
+                title="MACD Panelini Kapat"
+              >
+                <X size={11.5} />
+              </button>
             </div>
 
             {/* Sağ Üst Hızlı Boyut Seçiciler */}
@@ -10003,7 +10406,34 @@ export default function NativeProChart({
           onSaveCustomIndicator={handleSaveCustomIndicator}
           onToggleCustomIndicator={handleToggleCustomIndicator}
           onDeleteCustomIndicator={handleDeleteCustomIndicator}
+          onOpenIndicatorSettings={(t) => {
+            if (t?.type === 'custom' && t.indicator) {
+              setIndicatorPopupTarget({ type: 'custom', id: t.indicator.id });
+            } else {
+              setIndicatorPopupTarget({ type: 'hkn' });
+            }
+          }}
           onClose={() => setShowPineStudio(false)}
+        />
+      )}
+
+      {/* ⚙️ TradingView Tarzı Tekil İndikatör Ayarları Popup (Hkn Toolkit & Tüm Özel Pine İndikatörleri) */}
+      {indicatorPopupTarget && (
+        <IndicatorSettingsPopup
+          isLight={isLight}
+          target={
+            indicatorPopupTarget.type === 'custom'
+              ? {
+                  type: 'custom',
+                  indicator: (customIndicators || []).find(i => i.id === indicatorPopupTarget.id)
+                }
+              : { type: 'hkn' }
+          }
+          candles={candles}
+          hknOptions={hknOptions}
+          onUpdateHknOptions={handleUpdateHknOptions}
+          onUpdateCustomIndicator={handleUpdateCustomIndicator}
+          onClose={() => setIndicatorPopupTarget(null)}
         />
       )}
 

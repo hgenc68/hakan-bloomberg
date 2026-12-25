@@ -1,5 +1,38 @@
 // H₂B Terminal Pine-Compatible Technical Analysis Runtime + Exact "Hkn Trading Toolkit" Engine
 
+export const DEFAULT_HKN_OPTIONS = {
+  showSr: true,
+  srLen: 30,
+  bulCol: '#00e677',
+  berCol: '#ff5252',
+  srOpacity: 0.30, // Pine rgb(..., 70) -> 30% opacity
+  atrMult: 0.3,
+  showRsiPane: true,
+  rsiLen: 24,
+  oversold: 30,
+  overbought: 70,
+  showDiv: false,
+  divLen: 10,
+  bullDivCol: '#00e6d3',
+  bearDivCol: '#ff5252',
+  showCor: false,
+  correctionPct: 5,
+  corrCol: '#2195f3'
+};
+
+export function hexToRgba(hex, alpha = 0.3) {
+  if (!hex || typeof hex !== 'string') return `rgba(0, 230, 119, ${alpha})`;
+  if (hex.startsWith('rgba') || hex.startsWith('rgb')) return hex;
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean.slice(0, 6);
+  const num = parseInt(full, 16);
+  if (isNaN(num)) return `rgba(0, 230, 119, ${alpha})`;
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export function createPineTa(candles = []) {
   const n = candles.length;
   const open = candles.map(c => Number(c.open) || 0);
@@ -176,6 +209,7 @@ export function createPineTa(candles = []) {
   };
 
   // Pine ta.pivothigh(src, left, right) -> returns pivot value at bar_index (confirmed right bars after pivot)
+  // Exact TradingView tie-breaking: strictly greater on left, >= on right
   const pivothigh = (src = high, left = 10, right = left) => {
     const out = new Array(src.length).fill(null);
     for (let i = left + right; i < src.length; i++) {
@@ -185,7 +219,9 @@ export function createPineTa(candles = []) {
       let isHigh = true;
       for (let j = pIdx - left; j <= pIdx + right; j++) {
         if (j === pIdx) continue;
-        if (src[j] != null && src[j] >= pVal) { isHigh = false; break; }
+        const v = src[j];
+        if (v == null) continue;
+        if (j < pIdx ? v > pVal : v >= pVal) { isHigh = false; break; }
       }
       if (isHigh) out[i] = pVal;
     }
@@ -201,9 +237,32 @@ export function createPineTa(candles = []) {
       let isLow = true;
       for (let j = pIdx - left; j <= pIdx + right; j++) {
         if (j === pIdx) continue;
-        if (src[j] != null && src[j] <= pVal) { isLow = false; break; }
+        const v = src[j];
+        if (v == null) continue;
+        if (j < pIdx ? v < pVal : v <= pVal) { isLow = false; break; }
       }
       if (isLow) out[i] = pVal;
+    }
+    return out;
+  };
+
+  const barssince = (condArr) => {
+    const out = new Array(condArr.length).fill(null);
+    let last = -1;
+    for (let i = 0; i < condArr.length; i++) {
+      if (condArr[i]) last = i;
+      out[i] = last === -1 ? null : (i - last);
+    }
+    return out;
+  };
+
+  const valuewhen = (condArr, srcArr, occurrence = 0) => {
+    const out = new Array(condArr.length).fill(null);
+    const matches = [];
+    for (let i = 0; i < condArr.length; i++) {
+      if (condArr[i]) matches.push(srcArr[i]);
+      const idx = matches.length - 1 - occurrence;
+      out[i] = idx >= 0 ? matches[idx] : null;
     }
     return out;
   };
@@ -267,7 +326,7 @@ export function createPineTa(candles = []) {
   return {
     open, high, low, close, volume, hl2, hlc3, ohlc4,
     sma, ema, rma, wma, stdev, tr, atr, rsi, roc,
-    highest, lowest, pivothigh, pivotlow,
+    highest, lowest, pivothigh, pivotlow, barssince, valuewhen,
     crossover, crossunder, cross, supertrend
   };
 }
@@ -276,29 +335,40 @@ export function createPineTa(candles = []) {
  * Exact 1:1 implementation of "Hkn Trading Toolkit" Pine Script v6:
  * 1) Big-Candle Filtered Support & Resistance ATR Zones with Dynamic Polarity Flip (max 6 active)
  * 2) Optional ROC(15) Correction % Blue Shaded Boxes
+ * 3) RSI(24) Series + Regular Bullish/Bearish Divergence Segments (both RSI pane & Price overlay)
  */
-export function calcHknToolkit(candles = [], options = {}) {
-  if (!Array.isArray(candles) || candles.length < 40) {
-    return { srZones: [], correctionBoxes: [] };
+export function calcHknToolkit(candles = [], rawOptions = {}) {
+  const opts = { ...DEFAULT_HKN_OPTIONS, ...(rawOptions || {}) };
+  if (!Array.isArray(candles) || candles.length < 30) {
+    return {
+      srZones: [],
+      correctionBoxes: [],
+      rsiSeries: [],
+      divergences: { bullPriceSegs: [], bearPriceSegs: [], bullRsiSegs: [], bearRsiSegs: [] }
+    };
   }
 
-  const showSr = options.showSr !== false;
-  const len = Math.max(5, Math.min(80, Number(options.srLen) || 30));
-  const showCor = Boolean(options.showCor);
-  const correctionPct = Math.max(1, Math.min(40, Number(options.correctionPct) || 5));
+  const showSr = opts.showSr !== false;
+  const len = Math.max(5, Math.min(80, Number(opts.srLen) || 30));
+  const atrMult = Math.max(0.05, Math.min(2, Number(opts.atrMult) || 0.3));
+  const showCor = Boolean(opts.showCor);
+  const correctionPct = Math.max(1, Math.min(40, Number(opts.correctionPct) || 5));
+  const rsiLen = Math.max(2, Math.min(100, Number(opts.rsiLen) || 24));
+  const showDiv = Boolean(opts.showDiv);
+  const divLen = Math.max(2, Math.min(40, Number(opts.divLen) || 10));
 
   const n = candles.length;
   const ta = createPineTa(candles);
 
   // 1) Support & Resistance ATR Zones with Polarity Flip
   const srZones = [];
-  if (showSr) {
+  if (showSr && n >= len * 2 + 2) {
     const ranges = candles.map(c => Math.max(0, (Number(c.high) || 0) - (Number(c.low) || 0)));
     const trArr = ta.tr();
     const rangeStd200 = ta.stdev(ranges, 200);
     const atr200 = ta.atr(200);
 
-    // Expanding warm-up before bar 200 so shorter chart histories (e.g. 1Y daily / weekly) still detect early pivots,
+    // Expanding warm-up before bar 200 so shorter chart histories still detect early pivots,
     // while bar >= 200 stays 100% identical to TradingView's ta.stdev(high-low, 200) & ta.atr(200).
     const rangeStd = ranges.map((_, i) => {
       if (rangeStd200[i] != null) return rangeStd200[i];
@@ -327,10 +397,10 @@ export function calcHknToolkit(candles = [], options = {}) {
     const phArr = ta.pivothigh(ta.high, len, len);
     const plArr = ta.pivotlow(ta.low, len, len);
 
-    const active = []; // { id, level, startIdx, boxLeftIdx, top, bottom, isSupport, isSolid }
+    const active = [];
 
     for (let i = 0; i < n; i++) {
-      const curAtr = (atrArr[i] != null ? atrArr[i] : (ranges[i] || 0)) * 0.3;
+      const curAtr = (atrArr[i] != null ? atrArr[i] : (ranges[i] || 0)) * atrMult;
       const pIdx = i - len;
       if (pIdx >= 0 && rangeStd[pIdx] && rangeStd[pIdx] > 0) {
         const candleSizeAtPivot = ranges[pIdx] / rangeStd[pIdx];
@@ -377,13 +447,13 @@ export function calcHknToolkit(candles = [], options = {}) {
             z.boxLeftIdx = i;
             z.top = z.level + curAtr;
             z.bottom = z.level - curAtr;
-            z.isSupport = false; // flipped to resistance
+            z.isSupport = false;
           }
           if (lPrev < z.level && lCur > z.level) {
             z.boxLeftIdx = i;
             z.top = z.level + curAtr;
             z.bottom = z.level - curAtr;
-            z.isSupport = true; // flipped to support
+            z.isSupport = true;
           }
         }
       }
@@ -434,7 +504,6 @@ export function calcHknToolkit(candles = [], options = {}) {
       }
     }
 
-    // Deduplicate same-origin & remove overly wide (>= 10 bars) just like Pine script
     const seenLeft = new Set();
     for (const b of rawBoxes) {
       if (seenLeft.has(b.leftIdx)) continue;
@@ -450,39 +519,120 @@ export function calcHknToolkit(candles = [], options = {}) {
     }
   }
 
-  return { srZones, correctionBoxes };
+  // 3) RSI(length) & Exact Regular Bullish / Bearish Divergence Segments (Pine rsi_divergence())
+  const rsiArr = ta.rsi(ta.close, rsiLen);
+  const rsiSeries = [];
+  for (let i = 0; i < n; i++) {
+    if (rsiArr[i] != null && Number.isFinite(rsiArr[i])) {
+      rsiSeries.push({ time: candles[i].time, value: Number(rsiArr[i].toFixed(2)) });
+    }
+  }
+
+  const divergences = { bullPriceSegs: [], bearPriceSegs: [], bullRsiSegs: [], bearRsiSegs: [] };
+  if (showDiv && n > divLen * 2 + 10) {
+    const rangeLower = 5;
+    const rangeUpper = 60;
+    const plRsi = ta.pivotlow(rsiArr, divLen, divLen);
+    const phRsi = ta.pivothigh(rsiArr, divLen, divLen);
+
+    let prevPlBar = null;
+    let prevPlRsi = null;
+    let prevPlLow = null;
+
+    let prevPhBar = null;
+    let prevPhRsi = null;
+    let prevPhHigh = null;
+
+    for (let i = divLen; i < n; i++) {
+      const pIdx = i - divLen;
+      if (plRsi[i] != null) {
+        const curRsi = rsiArr[pIdx];
+        const curLow = ta.low[pIdx];
+        if (prevPlBar != null && curRsi != null) {
+          const barsDist = i - prevPlBar;
+          if (barsDist >= rangeLower && barsDist <= rangeUpper) {
+            if (curLow < prevPlLow && curRsi > prevPlRsi) {
+              const t1 = candles[prevPlBar - divLen]?.time;
+              const t2 = candles[pIdx]?.time;
+              if (t1 != null && t2 != null) {
+                divergences.bullPriceSegs.push({ id: `bp_${pIdx}`, t1, p1: prevPlLow, t2, p2: curLow });
+                divergences.bullRsiSegs.push({ id: `br_${pIdx}`, t1, v1: prevPlRsi, t2, v2: curRsi });
+              }
+            }
+          }
+        }
+        prevPlBar = i;
+        prevPlRsi = curRsi;
+        prevPlLow = curLow;
+      }
+
+      if (phRsi[i] != null) {
+        const curRsi = rsiArr[pIdx];
+        const curHigh = ta.high[pIdx];
+        if (prevPhBar != null && curRsi != null) {
+          const barsDist = i - prevPhBar;
+          if (barsDist >= rangeLower && barsDist <= rangeUpper) {
+            if (curHigh > prevPhHigh && curRsi < prevPhRsi) {
+              const t1 = candles[prevPhBar - divLen]?.time;
+              const t2 = candles[pIdx]?.time;
+              if (t1 != null && t2 != null) {
+                divergences.bearPriceSegs.push({ id: `sp_${pIdx}`, t1, p1: prevPhHigh, t2, p2: curHigh });
+                divergences.bearRsiSegs.push({ id: `sr_${pIdx}`, t1, v1: prevPhRsi, t2, v2: curRsi });
+              }
+            }
+          }
+        }
+        prevPhBar = i;
+        prevPhRsi = curRsi;
+        prevPhHigh = curHigh;
+      }
+    }
+  }
+
+  return { srZones, correctionBoxes, rsiSeries, divergences };
 }
 
 /**
- * Safely executes an AI-compiled custom Pine indicator JS function against live candles.
- * Expected return: { plots: [{ name, color, lineWidth, data: [{ time, value }] }], markers: [...] }
+ * Safely executes an AI-compiled custom Pine indicator JS function against live candles + user inputs.
+ * Supports plots, markers, boxes, and hlines + per-plot style overrides.
  */
-export function runCustomPineIndicator(jsBody, candles = []) {
+export function runCustomPineIndicator(jsBody, candles = [], inputValues = {}, styleOverrides = {}) {
   if (!jsBody || !Array.isArray(candles) || candles.length < 5) {
-    return { plots: [], markers: [], error: null };
+    return { plots: [], markers: [], boxes: [], hlines: [], error: null };
   }
   try {
     const ta = createPineTa(candles);
-    const fn = new Function('candles', 'ta', jsBody);
-    const result = fn(candles, ta);
+    const fn = new Function('candles', 'ta', 'inputs', jsBody);
+    const result = fn(candles, ta, inputValues || {});
     if (!result || typeof result !== 'object') {
-      return { plots: [], markers: [], error: 'Fonksiyon geçerli sonuç döndürmedi.' };
+      return { plots: [], markers: [], boxes: [], hlines: [], error: 'Fonksiyon geçerli sonuç döndürmedi.' };
     }
     const plots = Array.isArray(result.plots)
-      ? result.plots.map((p, idx) => ({
-          name: String(p.name || `Plot ${idx + 1}`),
-          color: String(p.color || '#38bdf8'),
-          lineWidth: Number(p.lineWidth) || 2,
-          data: Array.isArray(p.data)
-            ? p.data.filter(pt => pt && pt.time != null && typeof pt.value === 'number' && Number.isFinite(pt.value))
-            : []
-        })).filter(p => p.data.length > 0)
+      ? result.plots.map((p, idx) => {
+          const ov = styleOverrides?.[idx] || {};
+          return {
+            index: idx,
+            name: String(p.name || `Plot ${idx + 1}`),
+            color: String(ov.color || p.color || '#38bdf8'),
+            lineWidth: Number(ov.lineWidth) || Number(p.lineWidth) || 2,
+            visible: ov.visible !== false,
+            data: Array.isArray(p.data)
+              ? p.data.filter(pt => pt && pt.time != null && typeof pt.value === 'number' && Number.isFinite(pt.value))
+              : []
+          };
+        }).filter(p => p.data.length > 0)
       : [];
     const markers = Array.isArray(result.markers)
       ? result.markers.filter(m => m && m.time != null)
       : [];
-    return { plots, markers, error: null };
+    const boxes = Array.isArray(result.boxes)
+      ? result.boxes.filter(b => b && b.leftTime != null && b.top != null && b.bottom != null)
+      : [];
+    const hlines = Array.isArray(result.hlines)
+      ? result.hlines.filter(h => h && typeof h.price === 'number' && Number.isFinite(h.price))
+      : [];
+    return { plots, markers, boxes, hlines, error: null };
   } catch (err) {
-    return { plots: [], markers: [], error: err?.message || 'Çalıştırma hatası' };
+    return { plots: [], markers: [], boxes: [], hlines: [], error: err?.message || 'Çalıştırma hatası' };
   }
 }
