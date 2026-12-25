@@ -374,6 +374,16 @@ function extractMarketTickers(text = '') {
   return found;
 }
 
+// Preserve full precision for sub-dollar cryptos (BIO $0.01, ARKM $0.06, LDO $0.22, DOGE $0.08, etc.)
+function roundPriceSmart(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  const abs = Math.abs(n);
+  if (abs === 0) return 0;
+  const dec = abs < 0.0001 ? 8 : abs < 0.01 ? 6 : abs < 1 ? 5 : abs < 20 ? 4 : 2;
+  return Number(n.toFixed(dec));
+}
+
 // In-memory cache for news translations to avoid repeated API calls
 const newsTranslationCache = new Map();
 
@@ -2196,10 +2206,10 @@ async function fetchStockFundamentals(rawSymbol) {
   for (let i = startIdx; i < len; i++) {
     candles.push({
       time: new Date(timestamps[i] * 1000).toISOString().split('T')[0],
-      open: Number((qData.open?.[i] || closes[i]).toFixed(2)),
-      high: Number((qData.high?.[i] || closes[i]).toFixed(2)),
-      low: Number((qData.low?.[i] || closes[i]).toFixed(2)),
-      close: Number((closes[i]).toFixed(2)),
+      open: roundPriceSmart(qData.open?.[i] || closes[i]),
+      high: roundPriceSmart(qData.high?.[i] || closes[i]),
+      low: roundPriceSmart(qData.low?.[i] || closes[i]),
+      close: roundPriceSmart(closes[i]),
       volume: Number((volumes[i] || 0).toFixed(0))
     });
   }
@@ -2761,10 +2771,10 @@ export default async function handler(req, res) {
 
             candles.push({
               time: timeVal,
-              open: Number((opens[i] || c).toFixed(2)),
-              high: Number((highs[i] || c).toFixed(2)),
-              low: Number((lows[i] || c).toFixed(2)),
-              close: Number(c.toFixed(2)),
+              open: roundPriceSmart(opens[i] || c),
+              high: roundPriceSmart(highs[i] || c),
+              low: roundPriceSmart(lows[i] || c),
+              close: roundPriceSmart(c),
               volume: Number((vols[i] || 0).toFixed(0))
             });
           }
@@ -3296,10 +3306,10 @@ export default async function handler(req, res) {
             const dateStr = new Date(timestamps[i] * 1000).toISOString().split('T')[0];
             candles.push({
               time: interval === '1d' ? dateStr : timestamps[i],
-              open: Number(Number(o).toFixed(2)),
-              high: Number(Number(h).toFixed(2)),
-              low: Number(Number(l).toFixed(2)),
-              close: Number(Number(c).toFixed(2)),
+              open: roundPriceSmart(o),
+              high: roundPriceSmart(h),
+              low: roundPriceSmart(l),
+              close: roundPriceSmart(c),
               volume: Number((volumes[i] || 0).toFixed(0))
             });
           }

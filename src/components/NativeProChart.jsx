@@ -39,6 +39,26 @@ import { db } from '../firebase';
 import { doc, setDoc, onSnapshot } from 'firebase/firestore';
 
 // Math calculation helpers for Indicators
+// Smart price precision helper for both stocks ($100+) and sub-dollar cryptos ($0.01 - $1.00)
+function roundPriceSmart(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  const abs = Math.abs(n);
+  if (abs === 0) return 0;
+  const dec = abs < 0.0001 ? 8 : abs < 0.01 ? 6 : abs < 1 ? 5 : abs < 20 ? 4 : 2;
+  return Number(n.toFixed(dec));
+}
+
+function getSmartPriceFormat(samplePrice) {
+  const abs = Math.abs(Number(samplePrice) || 0);
+  if (abs > 0 && abs < 0.001) return { type: 'price', precision: 7, minMove: 0.0000001 };
+  if (abs > 0 && abs < 0.05) return { type: 'price', precision: 6, minMove: 0.000001 };
+  if (abs > 0 && abs < 1) return { type: 'price', precision: 5, minMove: 0.00001 };
+  if (abs > 0 && abs < 10) return { type: 'price', precision: 4, minMove: 0.0001 };
+  if (abs > 0 && abs < 100) return { type: 'price', precision: 3, minMove: 0.001 };
+  return { type: 'price', precision: 2, minMove: 0.01 };
+}
+
 function calcEMA(data, period) {
   if (!data || data.length === 0) return [];
   const k = 2 / (period + 1);
@@ -49,7 +69,7 @@ function calcEMA(data, period) {
       ema.push({ time: data[i].time, value: prev });
     } else {
       const cur = (data[i].close - prev) * k + prev;
-      ema.push({ time: data[i].time, value: Number(cur.toFixed(2)) });
+      ema.push({ time: data[i].time, value: Number(cur.toPrecision(8)) });
       prev = cur;
     }
   }
@@ -69,7 +89,7 @@ function calcSMA(data, period) {
     if (i >= period - 1) {
       res.push({
         time: data[i].time,
-        value: Number((sum / period).toFixed(2))
+        value: roundPriceSmart(sum / period)
       });
     }
   }
@@ -939,9 +959,9 @@ function calcBollinger(data, period = 20, multiplier = 2) {
     const variance = slice.reduce((acc, c) => acc + Math.pow(c.close - sma, 2), 0) / period;
     const stdDev = Math.sqrt(variance);
 
-    upper.push({ time: data[i].time, value: Number((sma + multiplier * stdDev).toFixed(2)) });
-    middle.push({ time: data[i].time, value: Number(sma.toFixed(2)) });
-    lower.push({ time: data[i].time, value: Number((sma - multiplier * stdDev).toFixed(2)) });
+    upper.push({ time: data[i].time, value: roundPriceSmart(sma + multiplier * stdDev) });
+    middle.push({ time: data[i].time, value: roundPriceSmart(sma) });
+    lower.push({ time: data[i].time, value: roundPriceSmart(sma - multiplier * stdDev) });
   }
 
   return { upper, middle, lower };
@@ -1371,14 +1391,14 @@ export function calcMACD(data, fastPeriod = 12, slowPeriod = 26, signalPeriod = 
     const f = fastMap.get(t);
     const s = slowMap.get(t);
     if (f !== undefined && s !== undefined) {
-      const val = Number((f - s).toFixed(4));
+      const val = Number((f - s).toPrecision(6));
       macdLine.push({ time: c.time, value: val });
       macdCandleData.push({ time: c.time, close: val });
     }
   }
 
   const signalEMA = calcEMA(macdCandleData, signalPeriod);
-  const signalLine = signalEMA.map(d => ({ time: d.time, value: Number(d.value.toFixed(4)) }));
+  const signalLine = signalEMA.map(d => ({ time: d.time, value: Number(d.value.toPrecision(6)) }));
   const sigMap = new Map(signalLine.map(d => [normalizeChartTime(d.time), d.value]));
 
   const histogram = [];
@@ -1387,7 +1407,7 @@ export function calcMACD(data, fastPeriod = 12, slowPeriod = 26, signalPeriod = 
     const t = normalizeChartTime(m.time);
     const sig = sigMap.get(t);
     if (sig !== undefined) {
-      const diff = Number((m.value - sig).toFixed(4));
+      const diff = Number((m.value - sig).toPrecision(6));
       const prevDiff = i > 0 && histogram[i - 1] ? histogram[i - 1].value : 0;
       histogram.push({
         time: m.time,
@@ -1903,10 +1923,10 @@ function ProChartSplitPane({
             const timeVal = isIntraday ? timestamps[i] : new Date(timestamps[i] * 1000).toISOString().split('T')[0];
             parsed.push({
               time: timeVal,
-              open: Number((opens[i] || c).toFixed(2)),
-              high: Number((highs[i] || c).toFixed(2)),
-              low: Number((lows[i] || c).toFixed(2)),
-              close: Number(c.toFixed(2)),
+              open: roundPriceSmart(opens[i] || c),
+              high: roundPriceSmart(highs[i] || c),
+              low: roundPriceSmart(lows[i] || c),
+              close: roundPriceSmart(c),
               volume: Number((vols[i] || 0).toFixed(0))
             });
           }
@@ -3304,10 +3324,10 @@ export default function NativeProChart({
 
             parsed.push({
               time: timeVal,
-              open: Number((opens[i] || c).toFixed(2)),
-              high: Number((highs[i] || c).toFixed(2)),
-              low: Number((lows[i] || c).toFixed(2)),
-              close: Number(c.toFixed(2)),
+              open: roundPriceSmart(opens[i] || c),
+              high: roundPriceSmart(highs[i] || c),
+              low: roundPriceSmart(lows[i] || c),
+              close: roundPriceSmart(c),
               volume: Number((vols[i] || 0).toFixed(0))
             });
           }
@@ -4085,6 +4105,27 @@ export default function NativeProChart({
     // Standard Candlesticks vs Heikin Ashi
     const dataToRender = candleType === 'heikin_ashi' ? calcHeikinAshi(candles) : candles;
 
+    // 0. Dynamic Price Format so sub-dollar cryptos ($0.01 - $1.00) render crisp candles & Y-axis labels
+    const latestRefPrice = dataToRender[dataToRender.length - 1]?.close || 100;
+    const dynPriceFormat = getSmartPriceFormat(latestRefPrice);
+    candlestickSeriesRef.current.applyOptions({ priceFormat: dynPriceFormat });
+    [
+      kamaSeriesRef.current,
+      trendMa55SeriesRef.current,
+      avwapSeriesRef.current,
+      ema20SeriesRef.current,
+      ema50SeriesRef.current,
+      ema200SeriesRef.current,
+      bbUpperSeriesRef.current,
+      bbMiddleSeriesRef.current,
+      bbLowerSeriesRef.current,
+      trailingStopSeriesRef.current
+    ].forEach(s => {
+      if (s) {
+        try { s.applyOptions({ priceFormat: dynPriceFormat }); } catch {}
+      }
+    });
+
     // 1. Set Candlestick Data
     candlestickSeriesRef.current.setData(dataToRender);
 
@@ -4432,6 +4473,11 @@ export default function NativeProChart({
             indicatorSettings.macdSlowPeriod || 26,
             indicatorSettings.macdSignalPeriod || 9
           );
+          const maxMacdAbs = macdRes.macdLine.reduce((mx, pt) => Math.max(mx, Math.abs(pt.value || 0)), 0);
+          const macdFormat = getSmartPriceFormat(maxMacdAbs > 0 ? maxMacdAbs : latestRefPrice * 0.02);
+          histSeriesRef.current.applyOptions({ priceFormat: macdFormat });
+          macdLineSeriesRef.current.applyOptions({ priceFormat: macdFormat });
+          signalLineSeriesRef.current.applyOptions({ priceFormat: macdFormat });
           histSeriesRef.current.setData(macdRes.histogram);
           macdLineSeriesRef.current.setData(macdRes.macdLine);
           signalLineSeriesRef.current.setData(macdRes.signalLine);
