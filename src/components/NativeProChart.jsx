@@ -2296,6 +2296,9 @@ export default function NativeProChart({
   const bbLowerSeriesRef = useRef(null);
   const rsiSeriesRef = useRef(null);
   const rsiMaSeriesRef = useRef(null);
+  const candleMapRef = useRef(new Map());
+  const rsiMapRef = useRef(new Map());
+  const macdMapRef = useRef(new Map());
   const candleMarkersPluginRef = useRef(null);
   const rsiMarkersPluginRef = useRef(null);
 
@@ -3761,6 +3764,20 @@ export default function NativeProChart({
           vertLines: { color: isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.02)' },
           horzLines: { color: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.04)' }
         },
+        crosshair: {
+          mode: CrosshairMode.Normal,
+          vertLine: {
+            color: isLight ? 'rgba(2, 132, 199, 0.45)' : 'rgba(0, 229, 255, 0.4)',
+            width: 1,
+            style: LineStyle.Dotted,
+            labelVisible: false
+          },
+          horzLine: {
+            color: isLight ? 'rgba(2, 132, 199, 0.35)' : 'rgba(0, 229, 255, 0.3)',
+            width: 1,
+            style: LineStyle.Dotted
+          }
+        },
         rightPriceScale: {
           borderColor: isLight ? '#cbd5e1' : 'rgba(255, 255, 255, 0.08)',
           minimumWidth: 76,
@@ -3866,6 +3883,20 @@ export default function NativeProChart({
         grid: {
           vertLines: { color: isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.02)' },
           horzLines: { color: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.04)' }
+        },
+        crosshair: {
+          mode: CrosshairMode.Normal,
+          vertLine: {
+            color: isLight ? 'rgba(2, 132, 199, 0.45)' : 'rgba(0, 229, 255, 0.4)',
+            width: 1,
+            style: LineStyle.Dotted,
+            labelVisible: false
+          },
+          horzLine: {
+            color: isLight ? 'rgba(2, 132, 199, 0.35)' : 'rgba(0, 229, 255, 0.3)',
+            width: 1,
+            style: LineStyle.Dotted
+          }
         },
         rightPriceScale: {
           borderColor: isLight ? '#cbd5e1' : 'rgba(255, 255, 255, 0.08)',
@@ -4022,30 +4053,96 @@ export default function NativeProChart({
       });
     }
 
-    // Subscribe to crosshair move for HUD inspection (with stable volume extraction)
-    mainChart.subscribeCrosshairMove(param => {
-      if (!param || !param.time || !param.seriesData) {
-        setHoverData(null);
-        return;
-      }
-      const data = param.seriesData.get(candleSeries);
-      if (data) {
-        let vol = 0;
-        const list = candlesRef.current;
-        if (Array.isArray(list)) {
-          for (let i = list.length - 1; i >= 0; i--) {
-            if (list[i].time === param.time) {
-              vol = list[i].volume || 0;
-              break;
+    // Unified 3-Way Synchronized Crosshair across Main Chart, RSI, and MACD (TradingView-style single vertical axis)
+    let isSyncingCrosshair = false;
+
+    const syncCrosshairTargets = (source, time) => {
+      if (isSyncingCrosshair) return;
+      isSyncingCrosshair = true;
+      try {
+        if (!time) {
+          if (source !== 'main' && chartInstanceRef.current) {
+            chartInstanceRef.current.clearCrosshairPosition();
+          }
+          if (source !== 'rsi' && rsiChartInstanceRef.current) {
+            rsiChartInstanceRef.current.clearCrosshairPosition();
+          }
+          if (source !== 'macd' && macdChartInstanceRef.current) {
+            macdChartInstanceRef.current.clearCrosshairPosition();
+          }
+        } else {
+          const bar = candleMapRef.current.get(time);
+          if (source !== 'main' && chartInstanceRef.current && candlestickSeriesRef.current && bar) {
+            chartInstanceRef.current.setCrosshairPosition(bar.close, time, candlestickSeriesRef.current);
+          }
+          if (source !== 'rsi' && rsiChartInstanceRef.current && rsiSeriesRef.current) {
+            const rv = rsiMapRef.current.get(time);
+            if (rv !== undefined) {
+              rsiChartInstanceRef.current.setCrosshairPosition(rv, time, rsiSeriesRef.current);
+            } else {
+              rsiChartInstanceRef.current.clearCrosshairPosition();
+            }
+          }
+          if (source !== 'macd' && macdChartInstanceRef.current && macdLineSeriesRef.current) {
+            const mv = macdMapRef.current.get(time);
+            if (mv !== undefined) {
+              macdChartInstanceRef.current.setCrosshairPosition(mv, time, macdLineSeriesRef.current);
+            } else {
+              macdChartInstanceRef.current.clearCrosshairPosition();
             }
           }
         }
+      } catch (e) {}
+      isSyncingCrosshair = false;
+    };
+
+    // Subscribe to crosshair move for HUD inspection & unified vertical axis sync
+    mainChart.subscribeCrosshairMove(param => {
+      if (!param || !param.time || !param.seriesData) {
+        if (!isSyncingCrosshair) {
+          setHoverData(null);
+          syncCrosshairTargets('main', null);
+        }
+        return;
+      }
+      syncCrosshairTargets('main', param.time);
+      const data = param.seriesData.get(candleSeries);
+      if (data) {
+        const bar = candleMapRef.current.get(param.time);
         setHoverData({
           ...data,
-          volume: vol
+          volume: bar?.volume || 0
         });
       }
     });
+
+    if (rsiChartInstanceRef.current) {
+      rsiChartInstanceRef.current.subscribeCrosshairMove(param => {
+        if (isSyncingCrosshair) return;
+        if (!param || !param.time) {
+          setHoverData(null);
+          syncCrosshairTargets('rsi', null);
+          return;
+        }
+        syncCrosshairTargets('rsi', param.time);
+        const bar = candleMapRef.current.get(param.time);
+        if (bar) setHoverData({ ...bar, volume: bar.volume || 0 });
+      });
+    }
+
+    if (macdChartInstanceRef.current) {
+      macdChartInstanceRef.current.subscribeCrosshairMove(param => {
+        if (isSyncingCrosshair) return;
+        if (!param || !param.time) {
+          setHoverData(null);
+          syncCrosshairTargets('macd', null);
+          return;
+        }
+        syncCrosshairTargets('macd', param.time);
+        const bar = candleMapRef.current.get(param.time);
+        if (bar) setHoverData({ ...bar, volume: bar.volume || 0 });
+      });
+    }
 
     // Subscribe to time scale change to sync SVG trendlines
     mainChart.timeScale().subscribeVisibleLogicalRangeChange(() => {
@@ -4155,8 +4252,11 @@ export default function NativeProChart({
       }
     });
 
-    // 1. Set Candlestick Data
+    // 1. Set Candlestick Data & Lookup Map for Unified Crosshair Sync
     candlestickSeriesRef.current.setData(dataToRender);
+    const nextCandleMap = new Map();
+    dataToRender.forEach(c => nextCandleMap.set(c.time, c));
+    candleMapRef.current = nextCandleMap;
 
     // 2. Set Volume Data
     if (volumeSeriesRef.current) {
@@ -4308,6 +4408,9 @@ export default function NativeProChart({
 
     // 5. Set RSI Series, RSI MA, and Divergences
     const rsiData = calcRSI(dataToRender, indicatorSettings.rsiPeriod || 14);
+    const nextRsiMap = new Map();
+    rsiData.forEach(pt => nextRsiMap.set(pt.time, pt.value));
+    rsiMapRef.current = nextRsiMap;
     if (rsiSeriesRef.current) {
       rsiSeriesRef.current.setData(rsiData);
     }
@@ -4511,6 +4614,9 @@ export default function NativeProChart({
           histSeriesRef.current.setData(macdRes.histogram);
           macdLineSeriesRef.current.setData(macdRes.macdLine);
           signalLineSeriesRef.current.setData(macdRes.signalLine);
+          const nextMacdMap = new Map();
+          macdRes.macdLine.forEach(pt => nextMacdMap.set(pt.time, pt.value));
+          macdMapRef.current = nextMacdMap;
           try {
             macdChartInstanceRef.current?.priceScale('right')?.applyOptions({ autoScale: true });
           } catch {}
